@@ -81,7 +81,7 @@ export function Settings() {
       <Card title="System">
         <dl className="read-only">
           <div>
-            <dt>Core</dt>
+            <dt>Zone service</dt>
             <dd>
               {health ? `ok, version ${health.version}` : healthError ? `unreachable (${healthError})` : "checking..."}
             </dd>
@@ -101,7 +101,7 @@ export function Settings() {
         </div>
       </Card>
 
-      <p className="hint">Build: test build with mock data. Real values come from core in steps 3 to 11.</p>
+      <p className="hint">Build: test build with mock data. Real values come from the zone app in steps 2 to 11.</p>
     </section>
   );
 }

@@ -4,22 +4,25 @@
 
 name: player-d
 
-# Settings, shared by every service.
+# Settings, shared by every zone.
 x-settings: &settings
-  PLAYERD_HTTP_PORT: "8080"     # Web GUI port
+  PLAYERD_HTTP_PORT: "8080"     # Web page port inside the container
   PLAYERD_HOSTNAME: player-d    # mDNS: <zone>.player-d.local
-  PLAYERD_DANTE_NIC: eth0       # network interface on the Dante network
   PLAYERD_SAMPLE_RATE: "48000"  # 48000 or 96000
   PLAYERD_LICENSE: ""           # optional; can also be imported in Settings
   PLAYERD_RESET_PASSWORD: "false"  # true: new admin password in the log on every start
   TZ: Etc/UTC
 
-x-service: &service
+# One zone = one service block below. To add a zone, copy a block and
+# change its name, Dante name, speakers and IP. Every zone runs the
+# same image (`player-d-zone`) and is its own Dante device.
+x-zone: &zone
   restart: unless-stopped
-  # Host networking is required: Dante audio, PTP clock and mDNS
-  # (zone addresses, Spotify/AirPlay discovery) do not cross Docker NAT.
-  network_mode: host
+  image: ghcr.io/klangche/player-d-zone:latest
   environment: *settings
+  cap_add:
+    - NET_ADMIN   # PTP and multicast on the Dante network
+    - SYS_NICE    # real-time scheduling for audio threads
   logging:
     driver: json-file
     options:
@@ -27,59 +30,54 @@ x-service: &service
       max-file: "3"
 
 # Image tag: `latest` follows the newest release. To pin a version or
-# run the beta, change `:latest` on all five images (e.g. `:0.2.0`, `:dev`).
+# run the beta, change `:latest` on the zone images (e.g. `:0.2.0`, `:dev`).
 services:
-  core:
-    <<: *service
-    image: ghcr.io/klangche/player-d-core:latest
-    container_name: player-d-core
+  zone-kitchen:
+    <<: *zone
+    container_name: player-d-zone-kitchen
+    environment:
+      <<: *settings
+      PLAYERD_ZONE_NAME: Kitchen
+      PLAYERD_DANTE_NAME: pd-kitchen
+      PLAYERD_CHANNELS: "2"
+      PLAYERD_SPEAKERS: Ceiling L,Ceiling R,Sub
+    networks:
+      dante-lan:
+        ipv4_address: 192.168.10.11
     volumes:
       # Config, password hash and license. For a host folder instead of
-      # the named volume, use e.g. `/opt/player-d:/config`.
-      - player-d-data:/config
-      - player-d-run:/run/player-d
+      # the named volume, use e.g. `/opt/player-d/kitchen:/config`.
+      - zone-kitchen-data:/config
 
-  dante:
-    <<: *service
-    image: ghcr.io/klangche/player-d-dante:latest
-    container_name: player-d-dante
-    cap_add:
-      - NET_ADMIN   # PTP and multicast on the Dante NIC
-      - SYS_NICE    # real-time scheduling for audio threads
+  zone-bar:
+    <<: *zone
+    container_name: player-d-zone-bar
+    environment:
+      <<: *settings
+      PLAYERD_ZONE_NAME: Bar
+      PLAYERD_DANTE_NAME: pd-bar
+      PLAYERD_CHANNELS: "2"
+      PLAYERD_SPEAKERS: Main,Bar L,Bar R
+    networks:
+      dante-lan:
+        ipv4_address: 192.168.10.12
     volumes:
-      - player-d-run:/run/player-d
-    depends_on:
-      - core
+      - zone-bar-data:/config
 
-  spotify:
-    <<: *service
-    image: ghcr.io/klangche/player-d-spotify:latest
-    container_name: player-d-spotify
-    volumes:
-      - player-d-run:/run/player-d
-      - player-d-spotify-cache:/cache
-    depends_on:
-      - core
-
-  airplay:
-    <<: *service
-    image: ghcr.io/klangche/player-d-airplay:latest
-    container_name: player-d-airplay
-    volumes:
-      - player-d-run:/run/player-d
-    depends_on:
-      - core
-
-  tidal:
-    <<: *service
-    image: ghcr.io/klangche/player-d-tidal:latest
-    container_name: player-d-tidal
-    volumes:
-      - player-d-run:/run/player-d
-    depends_on:
-      - core
+# The Dante LAN. Edit `parent` to the interface on the Dante network
+# and the subnet, gateway and zone IPs to your network. Note: the
+# Docker host itself cannot reach macvlan containers; other machines
+# on the LAN can.
+networks:
+  dante-lan:
+    driver: macvlan
+    driver_opts:
+      parent: eth0
+    ipam:
+      config:
+        - subnet: 192.168.10.0/24
+          gateway: 192.168.10.1
 
 volumes:
-  player-d-data:
-  player-d-run:
-  player-d-spotify-cache:
+  zone-kitchen-data:
+  zone-bar-data:

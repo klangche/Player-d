@@ -3,12 +3,13 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
-namespace PlayerD.Core.Tests;
+namespace PlayerD.Zone.Tests;
 
 public class HealthTests(WebApplicationFactory<Program> factory)
     : IClassFixture<WebApplicationFactory<Program>>
 {
     private record Health(string Status, string Version);
+    private record Zone(string Name, string DanteName, int Channels, string[] Speakers, int Port);
 
     [Fact]
     public async Task Health_returns_ok()
@@ -20,5 +21,20 @@ public class HealthTests(WebApplicationFactory<Program> factory)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var health = await response.Content.ReadFromJsonAsync<Health>();
         Assert.Equal("ok", health!.Status);
+    }
+
+    [Fact]
+    public async Task Zone_returns_the_yaml_settings()
+    {
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/api/zone");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var zone = await response.Content.ReadFromJsonAsync<Zone>();
+        Assert.False(string.IsNullOrWhiteSpace(zone!.Name));
+        Assert.True(zone.Channels >= 1);
+        Assert.NotEmpty(zone.Speakers);
+        Assert.True(zone.Port > 0);
     }
 }

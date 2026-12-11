@@ -251,7 +251,7 @@ export const FEATURE_STATUS: FeatureStatus[] = [
   { name: "Dante Rx patch table and rules", state: "works", note: "Mock data; nothing is sent to a device." },
   { name: "Dante Tx (inputs into a zone)", state: "missing", note: "Step 8 adds the controller." },
   { name: "Zone structure editing", state: "missing", note: "Step 2: zones are set in the stack YAML." },
-  { name: "Real health and version", state: "works", note: "Read from core at /api/health." },
+  { name: "Real health and version", state: "works", note: "Read from zone at /api/health." },
   { name: "Login and first-run password", state: "missing", note: "Step 4 (zone) and step 11 (main)." },
   { name: "Dante discovery and pairing", state: "missing", note: "Step 3 (zone) and step 8 (controller)." },
   { name: "Audio playback and transport", state: "missing", note: "Steps 3 and 5 to 7." },
