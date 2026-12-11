@@ -24,7 +24,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN git clone https://github.com/teodly/statime /src \
     && cd /src \
-    && git checkout "$STATIME_REF"
+    && git checkout "$STATIME_REF" \
+    && git submodule update --init --recursive
 WORKDIR /src
 RUN cargo build --release -p statime-linux --bin statime
 
