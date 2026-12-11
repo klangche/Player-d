@@ -1,0 +1,47 @@
+# Test build only (#66). Builds every image from this checkout and runs
+# the stack on bridge networking with one published web port, so it
+# starts on any Linux host or VM without a Dante interface.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml up --build
+#   open http://localhost:8080
+#
+# Not the product stack: no macvlan, no host networking and no Dante
+# audio. The WebGUI is a mock; features that are not built yet carry a
+# "!" mark. Change PLAYERD_TEST_PORT when 8080 is taken.
+
+services:
+  core:
+    build:
+      context: .
+      dockerfile: core/Dockerfile
+    network_mode: bridge
+    ports:
+      - "${PLAYERD_TEST_PORT:-8080}:8080"
+
+  dante:
+    build:
+      context: ./services/placeholder
+      args:
+        SERVICE: dante
+    network_mode: bridge
+
+  spotify:
+    build:
+      context: ./services/placeholder
+      args:
+        SERVICE: spotify
+    network_mode: bridge
+
+  airplay:
+    build:
+      context: ./services/placeholder
+      args:
+        SERVICE: airplay
+    network_mode: bridge
+
+  tidal:
+    build:
+      context: ./services/placeholder
+      args:
+        SERVICE: tidal
+    network_mode: bridge

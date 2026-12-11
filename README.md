@@ -170,6 +170,13 @@ docker build -f core/Dockerfile -t player-d-core .
 scripts/check-readme-compose.sh
 ```
 
+Test the whole stack without a Dante network (the WebGUI is a mock and
+marks unbuilt features with "!"):
+
+```
+docker compose -f docker-compose.yml -f docker-compose.test.yml up --build
+```
+
 The YAML in the README must equal `docker-compose.yml`; CI checks it.
 
 Local GUI development: run `core` (`dotnet run --project
