@@ -37,4 +37,21 @@ public class HealthTests(WebApplicationFactory<Program> factory)
         Assert.NotEmpty(zone.Speakers);
         Assert.True(zone.Port > 0);
     }
+
+    [Fact]
+    public async Task Zone_can_be_edited_in_the_app()
+    {
+        var client = factory.CreateClient();
+
+        // Update the zone settings in the app (PUT /api/zone).
+        var update = new { name = "Kitchen", danteName = "pd-kitchen", channels = 8, speakers = new[] { "Ceiling L", "Ceiling R" } };
+        var putResponse = await client.PutAsJsonAsync("/api/zone", update);
+
+        Assert.Equal(HttpStatusCode.OK, putResponse.StatusCode);
+        var updated = await putResponse.Content.ReadFromJsonAsync<Zone>();
+        Assert.Equal("Kitchen", updated!.Name);
+        Assert.Equal("pd-kitchen", updated.DanteName);
+        Assert.Equal(8, updated.Channels);
+        Assert.Equal(new[] { "Ceiling L", "Ceiling R" }, updated.Speakers);
+    }
 }

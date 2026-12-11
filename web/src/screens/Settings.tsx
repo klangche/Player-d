@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { fetchHealth, type Health } from "../api";
+import { fetchHealth, fetchZone, saveZone, type Health, type ZoneSettings } from "../api";
 import { FEATURE_STATUS } from "../mock";
 import { useStore } from "../store";
 import { Bang, NotYet } from "../ui";
@@ -20,10 +20,52 @@ export function Settings() {
   const store = useStore();
   const [health, setHealth] = useState<Health | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
+  const [zone, setZone] = useState<ZoneSettings | null>(null);
+  const [zoneError, setZoneError] = useState<string | null>(null);
+  const [zoneSaving, setZoneSaving] = useState(false);
+  const [zoneStatus, setZoneStatus] = useState<string | null>(null);
+  const [zoneName, setZoneName] = useState("");
+  const [zoneDanteName, setZoneDanteName] = useState("");
+  const [zoneChannels, setZoneChannels] = useState(2);
+  const [zoneSpeakersText, setZoneSpeakersText] = useState("Main");
 
   useEffect(() => {
     fetchHealth().then(setHealth, (error: Error) => setHealthError(error.message));
   }, []);
+
+  useEffect(() => {
+    fetchZone()
+      .then((z) => {
+        setZone(z);
+        setZoneName(z.name);
+        setZoneDanteName(z.danteName);
+        setZoneChannels(z.channels);
+        setZoneSpeakersText(z.speakers.join(", "));
+      })
+      .catch((error: Error) => setZoneError(error.message));
+  }, []);
+
+  async function save() {
+    if (!zone) return;
+    setZoneSaving(true);
+    setZoneStatus(null);
+    try {
+      const speakers = zoneSpeakersText.split(",").map((x) => x.trim()).filter(Boolean);
+      const updated = await saveZone({
+        name: zoneName.trim(),
+        danteName: zoneDanteName.trim(),
+        channels: zoneChannels,
+        speakers,
+        port: zone.port,
+      });
+      setZone(updated);
+      setZoneStatus("Saved.");
+    } catch (error) {
+      setZoneStatus(error instanceof Error ? error.message : "Save failed.");
+    } finally {
+      setZoneSaving(false);
+    }
+  }
 
   return (
     <section className="screen">
@@ -99,6 +141,39 @@ export function Settings() {
             Download
           </NotYet>
         </div>
+      </Card>
+
+
+      <Card title="Zone">
+        {zoneError ? (
+          <p className="error">Zone app not reachable ({zoneError}). Editing needs the real zone app.</p>
+        ) : zone ? (
+          <div>
+            <label className="field">
+              Name
+              <input value={zoneName} onChange={(e) => setZoneName(e.target.value)} disabled={zoneSaving} />
+            </label>
+            <label className="field">
+              Dante name
+              <input value={zoneDanteName} onChange={(e) => setZoneDanteName(e.target.value)} disabled={zoneSaving} />
+            </label>
+            <label className="field">
+              Channels (1 to 256)
+              <input type="number" min={1} max={256} value={zoneChannels} onChange={(e) => setZoneChannels(Number(e.target.value))} disabled={zoneSaving} />
+            </label>
+            <label className="field">
+              Speakers, separated by comma
+              <input value={zoneSpeakersText} onChange={(e) => setZoneSpeakersText(e.target.value)} disabled={zoneSaving} />
+            </label>
+            <p className="hint">Web port: {zone.port} (set in the stack YAML, not changed here). Other values are saved in the zone app.</p>
+            <button type="button" className="button wide" onClick={save} disabled={zoneSaving}>
+              {zoneSaving ? "Saving..." : "Save zone"}
+            </button>
+            {zoneStatus ? <p className="hint">{zoneStatus}</p> : null}
+          </div>
+        ) : (
+          <p className="hint">Loading zone settings...</p>
+        )}
       </Card>
 
       <p className="hint">Build: test build with mock data. Real values come from the zone app in steps 2 to 11.</p>

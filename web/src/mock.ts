@@ -250,7 +250,7 @@ export const FEATURE_STATUS: FeatureStatus[] = [
   { name: "Master, source, speaker levels", state: "works", note: "Mock data, lost on reload." },
   { name: "Dante Rx patch table and rules", state: "works", note: "Mock data; nothing is sent to a device." },
   { name: "Dante Tx (inputs into a zone)", state: "missing", note: "Step 8 adds the controller." },
-  { name: "Zone structure editing", state: "missing", note: "Step 2: zones are set in the stack YAML." },
+  { name: "Zone structure editing", state: "works", note: "Name, Dante name, channels and speakers are saved in the zone app. YAML seeds the first start." },
   { name: "Real health and version", state: "works", note: "Read from zone at /api/health." },
   { name: "Login and first-run password", state: "missing", note: "Step 4 (zone) and step 11 (main)." },
   { name: "Dante discovery and pairing", state: "missing", note: "Step 3 (zone) and step 8 (controller)." },

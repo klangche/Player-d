@@ -1,8 +1,9 @@
 namespace PlayerD.Zone;
 
 /// <summary>
-/// One zone, as set in the stack YAML. Step 2 keeps it read-only: the
-/// YAML is the only place that changes a zone.
+/// Zone settings: seeded from the stack YAML on first start, then
+/// held and saved by the app itself (see <see cref="ZoneStore"/>).
+/// The port is not edited in the app; it stays in the YAML.
 /// </summary>
 public sealed record ZoneSettings(
     string Name,
