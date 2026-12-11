@@ -238,10 +238,6 @@ select {
   right: -8px;
 }
 
-.notyet.play {
-  position: relative;
-}
-
 /* Buttons */
 .button {
   display: inline-flex;
@@ -281,11 +277,6 @@ select {
   color: var(--fg);
   cursor: pointer;
   font-size: 16px;
-}
-
-.icon-btn.play {
-  border-color: transparent;
-  background: var(--surface-2);
 }
 
 /* Screens */
@@ -824,12 +815,6 @@ select {
 
 .settings-row:first-of-type {
   border-top: 0;
-}
-
-.settings-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .read-only {

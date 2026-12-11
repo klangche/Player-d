@@ -34,9 +34,6 @@ export function Login({ onSignIn }: { onSignIn: () => void }) {
         </button>
       </form>
       <p className="hint">
-        <span className="bang bang-inline" aria-hidden>
-          !
-        </span>{" "}
         Login is a mock in this test build: any password works and nothing is stored. The real first-run password,
         forced change and reset come in steps 4 and 11. <Bang reason="The real login and password storage are not built yet (steps 4 and 11)." />
       </p>
