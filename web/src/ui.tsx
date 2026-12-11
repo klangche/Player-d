@@ -204,13 +204,23 @@ export function LevelSlider({
   );
 }
 
-export function Art({ hue, size = "small" }: { hue: number; size?: "small" | "large" }) {
+export function Art({
+  hue,
+  size = "small",
+  children,
+}: {
+  hue: number;
+  size?: "small" | "large";
+  children?: ReactNode;
+}) {
   return (
     <div
       className={`art art-${size}`}
       style={{ background: `linear-gradient(135deg, hsl(${hue} 55% 62%), hsl(${(hue + 60) % 360} 50% 40%))` }}
       aria-hidden
-    />
+    >
+      {children}
+    </div>
   );
 }
 
