@@ -9,12 +9,16 @@ const SIZE = 320;
 const INNER = 58;
 const MAX_LENGTH = 76;
 
+function band(index: number): number {
+  // 0 at the bottom (bass), 1 at the top (treble), mirrored both sides.
+  return Math.min(index, BARS - index) / (BARS / 2);
+}
+
 function profile(index: number): number {
-  const t = index / BARS;
-  // Bass is loudest at the start, then the ring falls off to the treble.
-  const bass = Math.exp(-t * 4.2) * 0.6 + Math.exp(-((t - 0.06) ** 2) / 0.004) * 0.35;
-  const mid = Math.exp(-((t - 0.4) ** 2) / 0.05) * 0.22;
-  const treble = (1 - t) * 0.08;
+  const t = band(index);
+  const bass = Math.exp(-t * 4.2) * 0.6 + Math.exp(-t * t * 24) * 0.35;
+  const mid = Math.exp(-((t - 0.35) ** 2) / 0.03) * 0.22;
+  const treble = t * 0.08;
   return Math.min(1, 0.2 + bass + mid + treble);
 }
 
@@ -30,7 +34,7 @@ export function Spectrum({ hue, seed, playing }: { hue: number; seed: string; pl
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const phase = seed.length * 1.7 + hue * 0.05;
     let raf = 0;
-    let last = 0;
+    let last = -1000;
 
     const draw = (time: number) => {
       if (playing && !reduce) {
@@ -63,8 +67,8 @@ export function Spectrum({ hue, seed, playing }: { hue: number; seed: string; pl
             0.1 * Math.sin(t * 5.1 + index * 1.7)
           : 0.16;
         const length = Math.max(4, profile(index) * MAX_LENGTH * wobble);
-        const angle = -Math.PI / 2 + (index / BARS) * Math.PI * 2;
-        const light = 55 + Math.round((index / BARS) * 18);
+        const angle = Math.PI / 2 + (index / BARS) * Math.PI * 2;
+        const light = 50 + Math.round(band(index) * 20);
         ctx.beginPath();
         ctx.moveTo(Math.cos(angle) * INNER, Math.sin(angle) * INNER);
         ctx.lineTo(
