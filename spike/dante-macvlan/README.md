@@ -73,9 +73,9 @@ the test short.
 ## Findings so far
 
 These come from the Inferno and Statime documentation and source, not
-from a live run on Dante hardware. This environment has no Docker, no
-Dante interface and no Dante Controller, so the spike was written but
-not built or run here.
+from a live run on Dante hardware. The image is built in CI when the
+spike files change (`.github/workflows/spike-image.yml`), but the spike
+was not run on a Dante network.
 
 1. **PTP is the main open risk.** This spike runs one Statime slave in
    every zone container. That keeps each Dante device independent, but
@@ -123,7 +123,6 @@ not built or run here.
 
 ## Not verified
 
-- Build of the Rust images (not run here).
 - Device discovery in Dante Controller.
 - PTP lock over macvlan with software timestamps.
 - Audio to file, channel count and sample rate.
