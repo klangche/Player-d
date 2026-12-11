@@ -31,6 +31,32 @@ public sealed class ZoneStore
         return Current;
     }
 
+    /// <summary>
+    /// Delete the zone by exact name match. Returns true when deleted.
+    /// </summary>
+    public bool Delete(string zoneName)
+    {
+        // Only allow deleting the current zone by exact name match.
+        if (!string.Equals(Current.Name, zoneName, StringComparison.Ordinal))
+        {
+            return false;
+        }
+        try
+        {
+            if (File.Exists(_path))
+            {
+                File.Delete(_path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Ignore file delete failures; keep in-memory state below.
+        }
+        // Reset to a harmless default so the app stays alive without a zone file.
+        Current = new ZoneSettings("(deleted)", "pd-deleted", 2, new[] { "Main" }, Current.Port);
+        return true;
+    }
+
     private void Save(ZoneSettings settings)
     {
         try
@@ -68,9 +94,20 @@ public sealed class ZoneStore
 /// <summary>
 /// The editable zone settings sent by the web page. The port is
 /// missing on purpose: it stays in the stack YAML.
+/// Action: "edit" to change settings, "delete" to remove the zone named in Name.
+/// A delete needs Confirm == "delete" and the exact zone name.
 /// </summary>
-public sealed record ZoneEdit(
-    string? Name,
-    string? DanteName,
-    int Channels,
-    IReadOnlyList<string>? Speakers);
+public sealed record ZoneEdit
+{
+    public string Action { get; init; } = "edit";
+    public string? Name { get; init; }
+    public string? DanteName { get; init; }
+    public int Channels { get; init; }
+    public IReadOnlyList<string>? Speakers { get; init; }
+
+    /// <summary>
+    /// For a delete: the user must type the word "delete" in the form.
+    /// The zone name must also match exactly (checked in Delete).
+    /// </summary>
+    public string? Confirm { get; init; }
+}

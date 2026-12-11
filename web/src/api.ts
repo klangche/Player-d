@@ -39,3 +39,16 @@ export async function saveZone(settings: ZoneSettings, fetcher: typeof fetch = f
   }
   return (await response.json()) as ZoneSettings;
 }
+
+export async function deleteZone(name: string, confirm: string, fetcher: typeof fetch = fetch): Promise<{deleted: boolean}> {
+  const response = await fetcher("/api/zone", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "delete", name, confirm }),
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Delete zone failed: ${response.status} – ${text}`);
+  }
+  return (await response.json()) as {deleted: boolean};
+}

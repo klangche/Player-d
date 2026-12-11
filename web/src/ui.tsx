@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { dbLabel } from "./mock";
+
 export function usePath(): string {
   const [path, setPath] = useState(window.location.pathname);
   useEffect(() => {
@@ -158,8 +160,12 @@ export function LevelSlider({
   muted?: boolean;
   compact?: boolean;
 }) {
+  const step = (delta: number) => onChange(Math.max(0, Math.min(100, value + delta)));
   return (
     <div className={`level ${compact ? "level-compact" : ""} ${muted ? "is-muted" : ""}`.trim()}>
+      <button type="button" className="level-step" aria-label={`${label}: minus`} onClick={() => step(-2)}>
+        −
+      </button>
       <input
         type="range"
         min={0}
@@ -168,18 +174,23 @@ export function LevelSlider({
         aria-label={label}
         onChange={(event) => onChange(Number(event.target.value))}
       />
-      <span className="level-value">{muted ? "Mute" : value}</span>
+      <button type="button" className="level-step" aria-label={`${label}: plus`} onClick={() => step(2)}>
+        +
+      </button>
+      <span className="level-value">{dbLabel(value, muted)}</span>
     </div>
   );
 }
 
-export function Art({ hue, size = "small" }: { hue: number; size?: "small" | "large" }) {
+export function Art({ hue, size = "small", playing = false }: { hue: number; size?: "small" | "large"; playing?: boolean }) {
   return (
     <div
-      className={`art art-${size}`}
+      className={`art art-${size} ${playing ? "is-playing" : ""}`.trim()}
       style={{ background: `linear-gradient(135deg, hsl(${hue} 55% 62%), hsl(${(hue + 60) % 360} 50% 40%))` }}
       aria-hidden
-    />
+    >
+      {playing ? <span className="spectrogram" aria-hidden /> : null}
+    </div>
   );
 }
 
