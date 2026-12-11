@@ -1,10 +1,11 @@
 // In-memory model for the test build (#66). It follows docs/gui-spec.md,
 // but it is a mock: nothing here talks to a receiver, a Dante device or
 // a database. Real state arrives in the v0.3 steps.
+//
+// Rx only: one patch row is one speaker.
 
 export type Layout = "stereo" | "mono-lr" | "mono-l" | "mono-r";
 export type SourceKind = "spotify" | "airplay" | "tidal" | "dante" | "all";
-export type Direction = "rx" | "tx";
 
 export const SOURCE_LABEL: Record<SourceKind, string> = {
   spotify: "Spotify",
@@ -67,14 +68,12 @@ export interface Device {
   rate: number;
   reachable: boolean;
   rxChannels: number;
-  txChannels: number;
 }
 
 export interface PatchRow {
   id: string;
   deviceId: string;
   channel: number;
-  direction: Direction;
   zoneSlug: string;
   label: string;
   layout: Layout;
@@ -83,7 +82,6 @@ export interface PatchRow {
 export interface PatchRequest {
   deviceId: string;
   channel: number;
-  direction: Direction;
   zoneSlug: string;
   label: string;
   layout: Layout;
@@ -94,13 +92,7 @@ export function layoutChannels(layout: Layout): number {
 }
 
 export function speakerChannelCount(rows: PatchRow[]): number {
-  return rows
-    .filter((row) => row.direction === "rx")
-    .reduce((total, row) => total + layoutChannels(row.layout), 0);
-}
-
-export function inputChannelCount(rows: PatchRow[]): number {
-  return rows.filter((row) => row.direction === "tx").length;
+  return rows.reduce((total, row) => total + layoutChannels(row.layout), 0);
 }
 
 /**
@@ -108,31 +100,19 @@ export function inputChannelCount(rows: PatchRow[]): number {
  * Mirrors the server rules in docs/gui-spec.md section 5.
  */
 export function canPatch(rows: PatchRow[], request: PatchRequest, zoneCount: number): string | null {
-  const deviceRows = rows.filter(
-    (row) => row.deviceId === request.deviceId && row.direction === request.direction,
-  );
-
-  if (request.direction === "rx") {
-    const added = layoutChannels(request.layout);
-    if (speakerChannelCount(rows) + added > MAX_CHANNELS) {
-      return `Speaker channels: ${MAX_CHANNELS} of ${MAX_CHANNELS} used. Remove a speaker first.`;
-    }
-    const used = deviceRows.some((row) => row.channel === request.channel);
-    if (used) {
-      return `Rx ${request.channel} is already patched. One source per Rx channel.`;
-    }
-    if (added === 2 && deviceRows.some((row) => row.channel === request.channel + 1)) {
-      return `Rx ${request.channel + 1} is already patched; a stereo speaker needs two free channels.`;
-    }
-    if (zoneCount === 0) {
-      return "Create a zone first.";
-    }
-    return null;
+  const added = layoutChannels(request.layout);
+  if (speakerChannelCount(rows) + added > MAX_CHANNELS) {
+    return `Speaker channels: ${MAX_CHANNELS} of ${MAX_CHANNELS} used. Remove a speaker first.`;
   }
-
-  const added = 1;
-  if (inputChannelCount(rows) + added > MAX_CHANNELS) {
-    return `Input channels: ${MAX_CHANNELS} of ${MAX_CHANNELS} used. Remove an input first.`;
+  const deviceRows = rows.filter((row) => row.deviceId === request.deviceId);
+  if (deviceRows.some((row) => row.channel === request.channel)) {
+    return `Rx ${request.channel} is already patched. One source per Rx channel.`;
+  }
+  if (added === 2 && deviceRows.some((row) => row.channel === request.channel + 1)) {
+    return `Rx ${request.channel + 1} is already patched; a stereo speaker needs two free channels.`;
+  }
+  if (zoneCount === 0) {
+    return "Create a zone first.";
   }
   return null;
 }
@@ -243,21 +223,18 @@ export function seedZones(): Zone[] {
 
 export function seedDevices(): Device[] {
   return [
-    { id: "amp-1", name: "Amp-1", ip: "192.168.10.20", rate: 48000, reachable: true, rxChannels: 4, txChannels: 0 },
-    { id: "amp-2", name: "Amp-2", ip: "192.168.10.21", rate: 48000, reachable: true, rxChannels: 4, txChannels: 0 },
-    { id: "amp-3", name: "Amp-3", ip: "192.168.10.22", rate: 48000, reachable: true, rxChannels: 2, txChannels: 0 },
-    { id: "mic-in", name: "Mic-in", ip: "192.168.10.40", rate: 48000, reachable: true, rxChannels: 0, txChannels: 2 },
+    { id: "amp-1", name: "Amp-1", ip: "192.168.10.20", rate: 48000, reachable: true, rxChannels: 4 },
+    { id: "amp-2", name: "Amp-2", ip: "192.168.10.21", rate: 48000, reachable: true, rxChannels: 4 },
+    { id: "amp-3", name: "Amp-3", ip: "192.168.10.22", rate: 48000, reachable: true, rxChannels: 2 },
   ];
 }
 
 export function seedPatch(): PatchRow[] {
   return [
-    { id: "p-front", deviceId: "amp-1", channel: 1, direction: "rx", zoneSlug: "showroom", label: "Front", layout: "stereo" },
-    { id: "p-sub", deviceId: "amp-2", channel: 1, direction: "rx", zoneSlug: "showroom", label: "Sub", layout: "mono-lr" },
-    { id: "p-ceiling", deviceId: "amp-3", channel: 1, direction: "rx", zoneSlug: "showroom", label: "Ceiling", layout: "mono-lr" },
-    { id: "p-kitchen", deviceId: "amp-1", channel: 3, direction: "rx", zoneSlug: "kitchen", label: "Ceiling", layout: "mono-lr" },
-    { id: "p-line-1", deviceId: "mic-in", channel: 1, direction: "tx", zoneSlug: "showroom", label: "Dante in 1", layout: "mono-lr" },
-    { id: "p-line-2", deviceId: "mic-in", channel: 2, direction: "tx", zoneSlug: "kitchen", label: "Dante in 1", layout: "mono-lr" },
+    { id: "p-front", deviceId: "amp-1", channel: 1, zoneSlug: "showroom", label: "Front", layout: "stereo" },
+    { id: "p-sub", deviceId: "amp-2", channel: 1, zoneSlug: "showroom", label: "Sub", layout: "mono-lr" },
+    { id: "p-ceiling", deviceId: "amp-3", channel: 1, zoneSlug: "showroom", label: "Ceiling", layout: "mono-lr" },
+    { id: "p-kitchen", deviceId: "amp-1", channel: 3, zoneSlug: "kitchen", label: "Ceiling", layout: "mono-lr" },
   ];
 }
 
@@ -271,7 +248,8 @@ export interface FeatureStatus {
 export const FEATURE_STATUS: FeatureStatus[] = [
   { name: "Zones list and zone view", state: "works", note: "Mock data, in memory." },
   { name: "Master, source, speaker levels", state: "works", note: "Mock data, lost on reload." },
-  { name: "Dante patch table and rules", state: "works", note: "Mock data; nothing is sent to a device." },
+  { name: "Dante Rx patch table and rules", state: "works", note: "Mock data; nothing is sent to a device." },
+  { name: "Dante Tx (inputs into a zone)", state: "missing", note: "Step 8 adds the controller." },
   { name: "Zone structure editing", state: "missing", note: "Step 2: zones are set in the stack YAML." },
   { name: "Real health and version", state: "works", note: "Read from core at /api/health." },
   { name: "Login and first-run password", state: "missing", note: "Step 4 (zone) and step 11 (main)." },
