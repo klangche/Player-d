@@ -24,7 +24,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN git clone https://github.com/teodly/statime /src \
     && cd /src \
-    && git checkout "$STATIME_REF"
+    && git checkout "$STATIME_REF" \
+    && git submodule update --init --recursive
 WORKDIR /src
 RUN cargo build --release -p statime-linux --bin statime
 
@@ -35,8 +36,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY --from=inferno-build /src/target/release/libasound_module_pcm_inferno.so /tmp/
 COPY --from=statime-build /src/target/release/statime /usr/local/bin/statime
-RUN dir="$(find /usr/lib -type d -name alsa-lib | head -n1)" \
-    && test -n "$dir" \
+# Debian keeps ALSA plugins in the multiarch dir. libasound2t64 does
+# not create it, so make it first.
+RUN dir="/usr/lib/$(uname -m)-linux-gnu/alsa-lib" \
+    && mkdir -p "$dir" \
     && mv /tmp/libasound_module_pcm_inferno.so "$dir/"
 
 COPY asound.conf /etc/asound.conf

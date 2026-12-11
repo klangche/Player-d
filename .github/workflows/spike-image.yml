@@ -1,0 +1,35 @@
+# Build the spike image (#49). The product CI does not build it.
+# Runs only when the spike files change, so product builds stay fast.
+name: Spike image
+
+on:
+  pull_request:
+    paths:
+      - spike/dante-macvlan/**
+      - .github/workflows/spike-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse the spike compose file
+        run: docker compose -f spike/dante-macvlan/docker-compose.yml config --quiet
+      - uses: docker/setup-buildx-action@v3
+      # amd64 only: the spike runs on one Linux host and the two Rust
+      # builds are slow. The product images still build for arm64 too.
+      - uses: docker/build-push-action@v6
+        with:
+          context: spike/dante-macvlan/image
+          push: false
+          tags: player-d-dante-spike:ci
+          cache-from: type=gha,scope=spike-dante
+          cache-to: type=gha,mode=max,scope=spike-dante
