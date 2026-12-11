@@ -134,7 +134,8 @@ export function Patch() {
 
         <div className="patch-table-wrap">
           <h2 className="section-title">Patch</h2>
-          <table className="patch-table">
+          <div className="table-scroll">
+            <table className="patch-table">
             <thead>
               <tr>
                 <th>Device</th>
@@ -206,8 +207,9 @@ export function Patch() {
                   </tr>
                 );
               })}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
           <p className="hint">
             Rules: one source per Rx channel, at most {MAX_CHANNELS} speaker and {MAX_CHANNELS} input channels. A
             Tx channel can feed several zones. <Bang reason="Route mode (managed or advertised) needs the Dante controller (step 8)." />

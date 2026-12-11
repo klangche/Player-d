@@ -739,13 +739,18 @@ select {
   min-width: 0;
 }
 
+.table-scroll {
+  overflow-x: auto;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  background: var(--surface);
+  -webkit-overflow-scrolling: touch;
+}
+
 .patch-table {
   width: 100%;
+  min-width: 680px;
   border-collapse: collapse;
-  background: var(--surface);
-  border-radius: var(--radius);
-  overflow: hidden;
-  box-shadow: var(--shadow);
   font-size: 13px;
 }
 
