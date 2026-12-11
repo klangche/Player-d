@@ -1,0 +1,72 @@
+# Spike only (#49): one Dante device per container on a Docker macvlan
+# network. Throwaway; not part of the product stack.
+#
+# Edit the network values below for the Dante LAN before deploying.
+# IPs must be free, outside any DHCP range, and in the Dante subnet.
+
+name: player-d-dante-spike
+
+x-zone: &zone
+  build:
+    context: ./image
+  restart: unless-stopped
+  cap_add:
+    - NET_ADMIN   # PTP and multicast on the macvlan interface
+    - SYS_NICE    # real-time audio threads
+  ulimits:
+    rtprio: 95
+    memlock: -1
+  volumes:
+    - ./record:/record
+  environment: &zone-env
+    RX_CHANNELS: "8"
+    SAMPLE_RATE: "48000"
+    RX_LATENCY_NS: "10000000"
+    TZ: Etc/UTC
+
+services:
+  zone-a:
+    <<: *zone
+    container_name: pd-spike-zone-a
+    hostname: pd-zone-a
+    mac_address: "02:50:44:5a:00:a1"
+    environment:
+      <<: *zone-env
+      ZONE_NAME: pd-zone-a
+    volumes:
+      - ./record:/record
+      - zone-a-state:/root/.local/state/inferno_aoip
+    networks:
+      dante:
+        ipv4_address: ${ZONE_A_IP:-192.168.10.51}
+
+  zone-b:
+    <<: *zone
+    container_name: pd-spike-zone-b
+    hostname: pd-zone-b
+    mac_address: "02:50:44:5a:00:b1"
+    environment:
+      <<: *zone-env
+      ZONE_NAME: pd-zone-b
+    volumes:
+      - ./record:/record
+      - zone-b-state:/root/.local/state/inferno_aoip
+    networks:
+      dante:
+        ipv4_address: ${ZONE_B_IP:-192.168.10.52}
+
+networks:
+  dante:
+    driver: macvlan
+    driver_opts:
+      parent: ${DANTE_NIC:-eth0}
+    ipam:
+      config:
+        - subnet: ${DANTE_SUBNET:-192.168.10.0/24}
+          # A gateway is only needed if the containers must reach other
+          # networks. A Dante network usually needs none.
+          # gateway: ${DANTE_GATEWAY:-192.168.10.1}
+
+volumes:
+  zone-a-state:
+  zone-b-state:
