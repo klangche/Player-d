@@ -57,8 +57,6 @@ export interface Zone {
   sources: SourceState[];
   speakers: Speaker[];
   playing: Partial<Record<SourceKind, NowPlaying>>;
-  /** "All zones" only: level per zone slug. */
-  sends?: Record<string, number>;
 }
 
 export interface Device {
@@ -126,24 +124,23 @@ export function seedZones(): Zone[] {
     {
       slug: "all-zones",
       name: "All zones",
-      master: 65,
+      master: -12,
       muted: false,
       active: "all",
       sources: [],
       speakers: [],
       playing: {},
-      sends: { showroom: 70, kitchen: 55, studio: 0 },
     },
     {
       slug: "showroom",
       name: "Showroom",
-      master: 72,
+      master: -12,
       muted: false,
       active: "spotify",
       sources: [
-        { kind: "spotify", level: 80, muted: false },
-        { kind: "all", level: 60, muted: false },
-        { kind: "dante", level: 20, muted: false },
+        { kind: "spotify", level: -18, muted: false },
+        { kind: "all", level: -24, muted: false },
+        { kind: "dante", level: -48, muted: false },
       ],
       speakers: [
         {
@@ -152,7 +149,7 @@ export function seedZones(): Zone[] {
           label: "Front",
           device: "Amp-1",
           layout: "stereo",
-          level: 70,
+          level: -20,
           muted: false,
           signal: true,
         },
@@ -162,7 +159,7 @@ export function seedZones(): Zone[] {
           label: "Sub",
           device: "Amp-2",
           layout: "mono-lr",
-          level: 85,
+          level: -16,
           muted: false,
           signal: true,
         },
@@ -172,7 +169,7 @@ export function seedZones(): Zone[] {
           label: "Ceiling",
           device: "Amp-3",
           layout: "mono-lr",
-          level: 55,
+          level: -30,
           muted: true,
           signal: false,
         },
@@ -185,12 +182,12 @@ export function seedZones(): Zone[] {
     {
       slug: "kitchen",
       name: "Kitchen",
-      master: 48,
+      master: -20,
       muted: false,
       active: "airplay",
       sources: [
-        { kind: "airplay", level: 65, muted: false },
-        { kind: "all", level: 40, muted: false },
+        { kind: "airplay", level: -24, muted: false },
+        { kind: "all", level: -34, muted: false },
       ],
       speakers: [
         {
@@ -199,7 +196,7 @@ export function seedZones(): Zone[] {
           label: "Ceiling",
           device: "Amp-1",
           layout: "mono-lr",
-          level: 62,
+          level: -26,
           muted: false,
           signal: true,
         },
@@ -211,10 +208,10 @@ export function seedZones(): Zone[] {
     {
       slug: "studio",
       name: "Studio",
-      master: 50,
+      master: -18,
       muted: false,
       active: "all",
-      sources: [{ kind: "all", level: 50, muted: false }],
+      sources: [{ kind: "all", level: -18, muted: false }],
       speakers: [],
       playing: {},
     },
@@ -247,14 +244,23 @@ export interface FeatureStatus {
 /** The status card in Settings. Keep it in step with the ! marks. */
 export const FEATURE_STATUS: FeatureStatus[] = [
   { name: "Zones list and zone view", state: "works", note: "Mock data, in memory." },
-  { name: "Master, source, speaker levels", state: "works", note: "Mock data, lost on reload." },
+  {
+    name: "Max, source, speaker levels in dB",
+    state: "works",
+    note: "Mock data, lost on reload. Zone max limits sources and speakers.",
+  },
   { name: "Dante Rx patch table and rules", state: "works", note: "Mock data; nothing is sent to a device." },
-  { name: "Dante Tx (inputs into a zone)", state: "missing", note: "Step 8 adds the controller." },
+  { name: "Dante matrix (Tx inputs into zones)", state: "missing", note: "Step 8 adds the controller." },
   { name: "Zone structure editing", state: "missing", note: "Step 2: zones are set in the stack YAML." },
   { name: "Real health and version", state: "works", note: "Read from core at /api/health." },
   { name: "Login and first-run password", state: "missing", note: "Step 4 (zone) and step 11 (main)." },
   { name: "Dante discovery and pairing", state: "missing", note: "Step 3 (zone) and step 8 (controller)." },
   { name: "Audio playback and transport", state: "missing", note: "Steps 3 and 5 to 7." },
+  {
+    name: "Round spectrum",
+    state: "missing",
+    note: "Drawn in the browser; not the real audio signal.",
+  },
   { name: "Spotify, AirPlay, Tidal receivers", state: "missing", note: "Steps 5 to 7." },
   { name: "License import", state: "missing", note: "Step 11." },
   { name: "Service restart and logs", state: "missing", note: "Step 11." },

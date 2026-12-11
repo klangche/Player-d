@@ -1,11 +1,16 @@
 import { LAYOUT_LABEL, SOURCE_LABEL, type Zone } from "../mock";
+import { MIN_DB } from "../volume";
 import { useStore } from "../store";
 import { Art, Link, LevelSlider, Toggle } from "../ui";
 
-function zoneSource(zone: Zone) {
+function zoneSource(zone: Zone, zones: Zone[]) {
   if (zone.slug === "all-zones") {
-    const active = Object.values(zone.sends ?? {}).filter((level) => level > 0).length;
-    return active > 0 ? "All zones feed" : "Nothing playing";
+    const feeds = zones.filter(
+      (item) =>
+        item.slug !== zone.slug &&
+        item.sources.some((source) => source.kind === "all" && source.level > MIN_DB),
+    ).length;
+    return feeds > 0 ? `${feeds} zones follow this max` : "Nothing playing";
   }
   const now = zone.playing[zone.active];
   return now ? `${now.title} - ${now.artist}` : "Nothing playing";
@@ -33,14 +38,15 @@ export function Zones() {
                 <Art hue={allZones ? 205 : now?.hue ?? 200} />
                 <div className="zone-card-text">
                   <h2>{zone.name}</h2>
-                  <p>{zoneSource(zone)}</p>
+                  <p>{zoneSource(zone, store.zones)}</p>
                   {!allZones ? <span className="badge">{SOURCE_LABEL[zone.active]}</span> : null}
                 </div>
               </Link>
               <div className="zone-card-controls">
                 <LevelSlider
                   compact
-                  label={`${zone.name} volume`}
+                  steppers
+                  label={`${zone.name} max volume`}
                   value={zone.master}
                   muted={zone.muted}
                   onChange={(level) => store.setZone(zone.slug, { master: level, muted: false })}
@@ -57,7 +63,8 @@ export function Zones() {
       </div>
 
       <p className="hint">
-        Speaker layouts: {Object.values(LAYOUT_LABEL).join(", ")}. Levels are mock values.
+        Max is the zone volume in dB. "All zones" sets the max of every zone, and
+        each zone follows it. Speaker layouts: {Object.values(LAYOUT_LABEL).join(", ")}.
       </p>
     </section>
   );

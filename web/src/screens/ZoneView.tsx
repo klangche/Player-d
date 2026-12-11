@@ -1,5 +1,6 @@
 import { LAYOUT_LABEL, SOURCE_LABEL, type SourceKind, type Zone } from "../mock";
 import { useStore } from "../store";
+import { Spectrum } from "../Spectrum";
 import { Art, Bang, Link, LevelSlider, NotYet, Toggle, useReport } from "../ui";
 
 const SOURCE_REASON: Partial<Record<SourceKind, string>> = {
@@ -113,26 +114,38 @@ function Speakers({ zone }: { zone: Zone }) {
   );
 }
 
-function Sends({ zone }: { zone: Zone }) {
+/** "All zones" view: each row sets that zone's max. It is the same value
+ * as the zone card and the zone view, so all three stay in sync. */
+function GroupMixer({ zone }: { zone: Zone }) {
   const store = useStore();
   return (
-    <div className="rows">
-      {store.zones
-        .filter((item) => item.slug !== zone.slug)
-        .map((target) => {
-          const level = zone.sends?.[target.slug] ?? 0;
-          return (
+    <>
+      <div className="rows">
+        {store.zones
+          .filter((item) => item.slug !== zone.slug)
+          .map((target) => (
             <div className="row" key={target.slug}>
               <span className="row-name">{target.name}</span>
               <LevelSlider
-                label={`All zones level to ${target.name}`}
-                value={level}
-                onChange={(next) => store.setSend(zone.slug, target.slug, next)}
+                steppers
+                label={`${target.name} max level`}
+                value={target.master}
+                muted={target.muted}
+                onChange={(level) => store.setZone(target.slug, { master: level, muted: false })}
+              />
+              <Toggle
+                label={`Mute ${target.name}`}
+                checked={target.muted}
+                onChange={(muted) => store.setZone(target.slug, { muted })}
               />
             </div>
-          );
-        })}
-    </div>
+          ))}
+      </div>
+      <p className="hint">
+        These are the zone max levels. The All zones max above sets them all at
+        once, and each zone follows it.
+      </p>
+    </>
   );
 }
 
@@ -163,7 +176,14 @@ export function ZoneView({ slug }: { slug: string }) {
       </header>
 
       <div className="now-playing">
-        <Art hue={now?.hue ?? 200} size="large" />
+        {now ? (
+          <div className="spectrum-wrap">
+            <Spectrum hue={now.hue} seed={`${now.title}${now.album}`} playing={!zone.muted} />
+            <Bang reason="The spectrum is a mock drawing. It is not the real audio signal; real metering comes with playback (steps 3 and 5 to 7)." />
+          </div>
+        ) : (
+          <Art hue={200} size="large" />
+        )}
         <div>
           <h2>{now ? now.title : "Nothing playing"}</h2>
           <p>{now ? `${now.artist} · ${now.album}` : "Pick a source below."}</p>
@@ -179,7 +199,8 @@ export function ZoneView({ slug }: { slug: string }) {
 
       <div className="master">
         <LevelSlider
-          label={`${zone.name} master level`}
+          steppers
+          label={`${zone.name} max level`}
           value={zone.master}
           muted={zone.muted}
           onChange={(level) => store.setZone(zone.slug, { master: level, muted: false })}
@@ -190,16 +211,17 @@ export function ZoneView({ slug }: { slug: string }) {
           onChange={(muted) => store.setZone(zone.slug, { muted })}
         />
       </div>
+      <p className="hint">Max limits every source and speaker in this zone. It follows the All zones max.</p>
 
       <h2 className="section-title">Source</h2>
       <SourceChips zone={zone} />
 
       <h2 className="section-title">Mixer</h2>
-      {allZones ? <Sends zone={zone} /> : <Mixer zone={zone} />}
+      {allZones ? <GroupMixer zone={zone} /> : <Mixer zone={zone} />}
 
       <h2 className="section-title">Speakers</h2>
       {allZones ? (
-        <p className="hint">The All zones view has one level per zone, shown under Mixer.</p>
+        <p className="hint">The All zones view has one max level per zone, shown under Mixer.</p>
       ) : (
         <Speakers zone={zone} />
       )}
