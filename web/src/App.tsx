@@ -1,20 +1,75 @@
-import { useEffect, useState } from "react";
-import { fetchHealth, type Health } from "./api";
+import { useState } from "react";
+import { StoreProvider } from "./store";
+import { Link, TestBuild, usePath } from "./ui";
+import { Zones } from "./screens/Zones";
+import { ZoneView } from "./screens/ZoneView";
+import { Patch } from "./screens/Patch";
+import { Settings } from "./screens/Settings";
+import { Login } from "./screens/Login";
+
+const SESSION_KEY = "pd-test-login";
+
+function Screen({ path }: { path: string }) {
+  if (path.startsWith("/z/")) {
+    return <ZoneView slug={path.slice(3)} />;
+  }
+  if (path === "/setup/dante") {
+    return <Patch />;
+  }
+  if (path === "/settings") {
+    return <Settings />;
+  }
+  return <Zones />;
+}
+
+function isTab(path: string, to: string): boolean {
+  if (to === "/") {
+    return path === "/" || path.startsWith("/z/");
+  }
+  return path.startsWith(to);
+}
 
 export function App() {
-  const [health, setHealth] = useState<Health | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const path = usePath();
+  const [signedIn, setSignedIn] = useState(() => sessionStorage.getItem(SESSION_KEY) === "1");
 
-  useEffect(() => {
-    fetchHealth().then(setHealth, (e: Error) => setError(e.message));
-  }, []);
+  const signIn = () => {
+    sessionStorage.setItem(SESSION_KEY, "1");
+    setSignedIn(true);
+    window.history.replaceState(null, "", "/");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  };
+
+  const zoneMode = path.startsWith("/z/");
 
   return (
-    <main className="shell">
-      <h1>Player-d</h1>
-      <p className="status">
-        {error ?? (health ? `Core ${health.status}, version ${health.version}` : "Connecting...")}
-      </p>
-    </main>
+    <TestBuild>
+      <StoreProvider>
+        {!signedIn ? (
+          <Login onSignIn={signIn} />
+        ) : (
+          <div className={`app ${zoneMode ? "zone-mode" : ""}`.trim()}>
+            {!zoneMode ? (
+              <nav className="rail" aria-label="Main">
+                <span className="brand">Player-d</span>
+                <Link to="/" className={isTab(path, "/") ? "active" : ""}>
+                  Zones
+                </Link>
+                <Link to="/setup/dante" className={isTab(path, "/setup") ? "active" : ""}>
+                  Setup
+                </Link>
+                <Link to="/settings" className={isTab(path, "/settings") ? "active" : ""}>
+                  Settings
+                </Link>
+                <span className="rail-foot">test build</span>
+              </nav>
+            ) : null}
+            <main className="content">
+              <Screen path={path} />
+            </main>
+          </div>
+        )}
+      </StoreProvider>
+    </TestBuild>
   );
 }

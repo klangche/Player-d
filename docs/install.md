@@ -57,6 +57,22 @@ docker compose up -d
 
 **Update:** `docker compose pull && docker compose up -d`.
 
+## Test build (no Dante network)
+
+Use this to click through the GUI on a laptop or VM that has no Dante
+interface. It builds every image from a checkout and runs the stack on
+bridge networking, with only the web port published:
+
+```
+docker compose -f docker-compose.yml -f docker-compose.test.yml up --build
+```
+
+Open `http://localhost:8080` (set `PLAYERD_TEST_PORT` if 8080 is taken).
+Login is mocked: any password works. A "!" on a control means that part
+is not built yet; click it for the reason. Settings > Test build status
+lists everything. Zones, levels and the patch table are mock data in
+memory, so they reset on reload and nothing reaches a Dante device.
+
 ## First login
 
 1. Read the generated password in the `player-d-core` log:
