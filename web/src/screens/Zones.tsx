@@ -1,6 +1,6 @@
 import { LAYOUT_LABEL, SOURCE_LABEL, type Zone } from "../mock";
 import { useStore } from "../store";
-import { Art, Link, LevelSlider, NotYet, Toggle } from "../ui";
+import { Art, Link, LevelSlider, Toggle } from "../ui";
 
 function zoneSource(zone: Zone) {
   if (zone.slug === "all-zones") {
@@ -38,13 +38,6 @@ export function Zones() {
                 </div>
               </Link>
               <div className="zone-card-controls">
-                <NotYet
-                  reason="Audio playback is not built yet. Steps 3 and 5 to 7 add the receivers and the mixer."
-                  className="icon-btn play"
-                  label="Play"
-                >
-                  {zone.muted ? "▶" : "❚❚"}
-                </NotYet>
                 <LevelSlider
                   compact
                   label={`${zone.name} volume`}

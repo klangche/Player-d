@@ -172,14 +172,8 @@ export function ZoneView({ slug }: { slug: string }) {
       </div>
 
       <div className="transport">
-        <NotYet reason="Previous track needs a receiver and its transport control (steps 5 to 7)." label="Previous">
-          ⏮
-        </NotYet>
         <NotYet reason="Play and pause need a receiver and the mixer (steps 3 and 5 to 7)." className="play" label="Play">
           ▶
-        </NotYet>
-        <NotYet reason="Next track needs a receiver and its transport control (steps 5 to 7)." label="Next">
-          ⏭
         </NotYet>
       </div>
 
