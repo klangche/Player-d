@@ -75,9 +75,9 @@ memory, so they reset on reload and nothing reaches a Dante device.
 
 ## First login
 
-1. Read the generated password in the `player-d-core` log:
-   - Portainer: Containers > player-d-core > Logs.
-   - Compose: `docker compose logs core`.
+1. Read the generated password in the `player-d-zone-kitchen` log:
+   - Portainer: Containers > player-d-zone-kitchen > Logs.
+   - Compose: `docker compose logs zone-kitchen`.
 2. Open `http://<host>:8080` (or your `PLAYERD_HTTP_PORT`).
 3. Log in and set a new password. The generated password stops working.
 
@@ -105,10 +105,10 @@ Keep numbers and `true`/`false` in quotes.
 
 Two more settings are elsewhere in the file:
 
-- Image tag: `:latest` on each of the five `image:` lines. Change all
-  five to pin a version (for example `:0.2.0`) or to `:dev` for the
+- Image tag: `:latest` on each zone `image:` line. Change all
+  of them to pin a version (for example `:0.2.0`) or to `:dev` for the
   newest beta build from the `dev` branch.
-- Data location: `player-d-data:/config` under `core` uses a named
+- Data location: `player-d-data:/config` under `zone-kitchen` uses a named
   volume. For a host folder, replace it with an absolute path, for
   example `/opt/player-d:/config`.
 
@@ -134,7 +134,7 @@ Add registry > Custom, with a GitHub token that has `read:packages`).
 ## Data and secrets
 
 - All persistent data lives in one location, mounted at `/config` in
-  `core`: configuration, the password hash and the license. Back up
+  each zone: configuration, the password hash and the license. Back up
   that volume or folder.
 - No secret is needed to start. The admin password is generated on the
   first start and only its hash is stored.
@@ -146,11 +146,7 @@ Add registry > Custom, with a GitHub token that has `read:packages`).
 
 | Service   | Image                               | Role                                        |
 | --------- | ----------------------------------- | ------------------------------------------- |
-| `core`    | `ghcr.io/klangche/player-d-core`    | Web GUI, API, mixer, Dante controller       |
-| `dante`   | `ghcr.io/klangche/player-d-dante`   | Virtual Dante soundcard                     |
-| `spotify` | `ghcr.io/klangche/player-d-spotify` | Spotify Connect, one receiver per zone      |
-| `airplay` | `ghcr.io/klangche/player-d-airplay` | AirPlay, one receiver per zone              |
-| `tidal`   | `ghcr.io/klangche/player-d-tidal`   | Tidal Connect, one receiver per zone        |
+| `zone-kitchen`, `zone-bar` | `ghcr.io/klangche/player-d-zone`    | One zone app per service: web page, API, mixer |
 
-`core` starts the receivers for each zone. A source turned off in
+Each zone runs its own receivers in later steps for each zone. A source turned off in
 Settings stays idle; its container keeps running.

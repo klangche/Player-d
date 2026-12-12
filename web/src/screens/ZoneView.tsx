@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { LAYOUT_LABEL, SOURCE_LABEL, type SourceKind, type Zone } from "../mock";
-import { useStore } from "../store";
+import { useStore, type AnyZone } from "../store";
 import { Spectrum } from "../Spectrum";
+import { MIN_DB } from "../volume";
 import { Art, Bang, Link, LevelSlider, NotYet, Toggle, useReport } from "../ui";
 
 const SOURCE_REASON: Partial<Record<SourceKind, string>> = {
@@ -8,37 +10,34 @@ const SOURCE_REASON: Partial<Record<SourceKind, string>> = {
   airplay: "The AirPlay receiver is not built yet (step 6).",
   tidal: "The Tidal Connect receiver is not built yet (step 7).",
   dante: "Live Dante input is not built yet (step 3).",
-  all: "The All zones source is not built yet (step 10).",
+  all: "The linked-zones source is not built yet (step 10).",
 };
 
-function SourceChips({ zone }: { zone: Zone }) {
-  const store = useStore();
+function SourceChips({ kind, sources, active, onPick }: {
+  kind: string;
+  sources: AnyZone["sources"];
+  active: SourceKind;
+  onPick: (kind: SourceKind) => void;
+}) {
   const report = useReport();
-  const connected = new Set(zone.sources.map((source) => source.kind));
-
+  const connected = new Set(sources.map((s) => s.kind));
   return (
     <div className="chips">
-      {(Object.keys(SOURCE_LABEL) as SourceKind[]).map((kind) => {
-        if (kind === "all" && zone.slug === "all-zones") {
-          return null;
-        }
-        const enabled = connected.has(kind);
-        const active = zone.active === kind;
-        const reason = SOURCE_REASON[kind] ?? "This source is not built yet.";
+      {(Object.keys(SOURCE_LABEL) as SourceKind[]).map((source) => {
+        if (source === "all" && kind === "all-zones") return null;
+        const enabled = connected.has(source);
+        const isActive = active === source;
+        const reason = SOURCE_REASON[source] ?? "This source is not built yet.";
         return (
           <button
-            key={kind}
+            key={source}
             type="button"
-            className={`chip ${active ? "active" : ""} ${enabled ? "" : "off"}`.trim()}
+            className={`chip ${isActive ? "active" : ""} ${enabled ? "" : "off"}`.trim()}
             title={enabled ? undefined : reason}
-            onClick={() => (enabled ? store.setZone(zone.slug, { active: kind }) : report(reason))}
+            onClick={() => (enabled ? onPick(source) : report(reason))}
           >
-            {SOURCE_LABEL[kind]}
-            {!enabled ? (
-              <span className="bang" aria-hidden>
-                !
-              </span>
-            ) : null}
+            {SOURCE_LABEL[source]}
+            {!enabled ? <span className="bang" aria-hidden>!</span> : null}
           </button>
         );
       })}
@@ -46,11 +45,9 @@ function SourceChips({ zone }: { zone: Zone }) {
   );
 }
 
-function Mixer({ zone }: { zone: Zone }) {
+function MixerRows({ zone, slug }: { zone: Zone; slug: string }) {
   const store = useStore();
-  if (zone.sources.length === 0) {
-    return <p className="hint">No sources in this zone yet.</p>;
-  }
+  if (zone.sources.length === 0) return <p className="hint">No sources in this zone yet.</p>;
   return (
     <div className="rows">
       {zone.sources.map((source) => (
@@ -60,12 +57,12 @@ function Mixer({ zone }: { zone: Zone }) {
             label={`${SOURCE_LABEL[source.kind]} level in ${zone.name}`}
             value={source.level}
             muted={source.muted}
-            onChange={(level) => store.setSource(zone.slug, source.kind, { level, muted: false })}
+            onChange={(level) => store.setSource(slug, source.kind, { level, muted: false })}
           />
           <Toggle
             label={`Mute ${SOURCE_LABEL[source.kind]} in ${zone.name}`}
             checked={source.muted}
-            onChange={(muted) => store.setSource(zone.slug, source.kind, { muted })}
+            onChange={(muted) => store.setSource(slug, source.kind, { muted })}
           />
         </div>
       ))}
@@ -73,17 +70,15 @@ function Mixer({ zone }: { zone: Zone }) {
   );
 }
 
-function Speakers({ zone }: { zone: Zone }) {
+function SpeakerRows({ zone }: { zone: Zone }) {
   const store = useStore();
-
   if (zone.speakers.length === 0) {
     return (
       <p className="hint">
-        No speakers patched. Open <Link to="/setup/dante">Setup</Link> and patch an Rx channel.
+        No Dante speakers mapped. Open <Link to="/setup/dante">Setup · Dante manager</Link> and map a speaker.
       </p>
     );
   }
-
   return (
     <div className="rows">
       {zone.speakers.map((speaker) => (
@@ -93,7 +88,7 @@ function Speakers({ zone }: { zone: Zone }) {
             <span className="row-text">
               {speaker.label}
               <small>
-                {speaker.device} · {LAYOUT_LABEL[speaker.layout]}
+                {speaker.device} (Dante speaker) · {LAYOUT_LABEL[speaker.layout]}
               </small>
             </span>
           </span>
@@ -114,46 +109,14 @@ function Speakers({ zone }: { zone: Zone }) {
   );
 }
 
-/** "All zones" view: each row sets that zone's max. It is the same value
- * as the zone card and the zone view, so all three stay in sync. */
-function GroupMixer({ zone }: { zone: Zone }) {
-  const store = useStore();
-  return (
-    <>
-      <div className="rows">
-        {store.zones
-          .filter((item) => item.slug !== zone.slug)
-          .map((target) => (
-            <div className="row" key={target.slug}>
-              <span className="row-name">{target.name}</span>
-              <LevelSlider
-                steppers
-                label={`${target.name} max level`}
-                value={target.master}
-                muted={target.muted}
-                onChange={(level) => store.setZone(target.slug, { master: level, muted: false })}
-              />
-              <Toggle
-                label={`Mute ${target.name}`}
-                checked={target.muted}
-                onChange={(muted) => store.setZone(target.slug, { muted })}
-              />
-            </div>
-          ))}
-      </div>
-      <p className="hint">
-        These are the zone max levels. The All zones max above sets them all at
-        once, and each zone follows it.
-      </p>
-    </>
-  );
-}
-
 export function ZoneView({ slug }: { slug: string }) {
   const store = useStore();
   const zone = store.zone(slug);
+  const group = store.group(slug);
+  const [newName, setNewName] = useState("");
 
-  if (!zone) {
+  const item: AnyZone | undefined = group ?? zone;
+  if (!item) {
     return (
       <section className="screen">
         <p>Zone not found.</p>
@@ -162,8 +125,17 @@ export function ZoneView({ slug }: { slug: string }) {
     );
   }
 
-  const now = zone.playing[zone.active];
-  const allZones = zone.slug === "all-zones";
+  const now = item.playing[item.active];
+  const playing = group
+    ? Object.values(group.sends).some((level) => level > MIN_DB)
+    : Boolean(now);
+  const memberZones = group ? store.zonesIn(group.slug) : [];
+  const linked = zone ? store.linked(zone.slug) : [];
+
+  const setMaster = (level: number) =>
+    group ? store.setGroup(group.slug, { master: level, muted: false }) : store.setZone(zone!.slug, { master: level, muted: false });
+  const setMuted = (muted: boolean) =>
+    group ? store.setGroup(group.slug, { muted }) : store.setZone(zone!.slug, { muted });
 
   return (
     <section className="screen zone-view">
@@ -171,14 +143,14 @@ export function ZoneView({ slug }: { slug: string }) {
         <Link to="/" className="icon-btn" aria-label="Back to zones">
           ‹
         </Link>
-        <h1>{zone.name}</h1>
-        <Bang reason="Zone structure is set in the stack YAML (step 2). Rename and delete come later." />
+        <h1>{item.name}</h1>
+        <Bang reason={group ? "Linked zones play in every zone of the group. Real sync needs the mixer (step 10)." : "Zone name and Dante map live in the app. Rename below; map speakers in Setup."} />
       </header>
 
       <div className="now-playing">
         {now ? (
           <div className="spectrum-wrap">
-            <Spectrum hue={now.hue} seed={`${now.title}${now.album}`} playing={!zone.muted} />
+            <Spectrum hue={now.hue} seed={`${now.title}${now.album}`} playing={!item.muted} />
             <Bang reason="The spectrum is a mock drawing. It is not the real audio signal; real metering comes with playback (steps 3 and 5 to 7)." />
           </div>
         ) : (
@@ -187,7 +159,16 @@ export function ZoneView({ slug }: { slug: string }) {
         <div>
           <h2>{now ? now.title : "Nothing playing"}</h2>
           <p>{now ? `${now.artist} · ${now.album}` : "Pick a source below."}</p>
-          {now ? <p className="via">via {SOURCE_LABEL[zone.active]} on "{zone.name}"</p> : null}
+          {now ? <p className="via">via {SOURCE_LABEL[item.active]} on "{item.name}"</p> : null}
+          {group ? (
+            <p className="hint">
+              Linked zones: {memberZones.map((z) => z.name).join(", ") || "none"}. Each zone still works alone.
+            </p>
+          ) : linked.length > 0 ? (
+            <p className="hint">
+              Linked to "{store.group(zone!.groupSlug!)?.name}" with: {linked.map((z) => z.name).join(", ")}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -200,30 +181,86 @@ export function ZoneView({ slug }: { slug: string }) {
       <div className="master">
         <LevelSlider
           steppers
-          label={`${zone.name} max level`}
-          value={zone.master}
-          muted={zone.muted}
-          onChange={(level) => store.setZone(zone.slug, { master: level, muted: false })}
+          label={`${item.name} max level`}
+          value={item.master}
+          muted={item.muted}
+          onChange={setMaster}
         />
-        <Toggle
-          label={`${zone.name} mute`}
-          checked={zone.muted}
-          onChange={(muted) => store.setZone(zone.slug, { muted })}
-        />
+        <Toggle label={`${item.name} mute`} checked={item.muted} onChange={setMuted} />
       </div>
-      <p className="hint">Max limits every source and speaker in this zone. It follows the All zones max.</p>
+      <p className="hint">
+        {group
+          ? "This is the linked zone max. Each zone in it still has its own max."
+          : "Max limits every source and speaker in this zone."}
+      </p>
 
       <h2 className="section-title">Source</h2>
-      <SourceChips zone={zone} />
+      <SourceChips
+        kind={item.slug}
+        sources={item.sources}
+        active={item.active}
+        onPick={(kind) => (group ? store.setGroup(group.slug, { active: kind }) : store.setZone(zone!.slug, { active: kind }))}
+      />
 
-      <h2 className="section-title">Mixer</h2>
-      {allZones ? <GroupMixer zone={zone} /> : <Mixer zone={zone} />}
+      {group ? (
+        <>
+          <h2 className="section-title">Mixer — level per zone</h2>
+          <div className="rows">
+            {memberZones.map((target) => {
+              const level = group.sends[target.slug] ?? MIN_DB;
+              return (
+                <div className="row" key={target.slug}>
+                  <span className="row-name">{target.name}</span>
+                  <LevelSlider
+                    label={`${item.name} level to ${target.name}`}
+                    value={level}
+                    onChange={(next) => store.setSend(group.slug, target.slug, next)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <p className="hint">Each zone in the linked zone has its own level here.</p>
 
-      <h2 className="section-title">Speakers</h2>
-      {allZones ? (
-        <p className="hint">The All zones view has one max level per zone, shown under Mixer.</p>
+          <h2 className="section-title">Speakers</h2>
+          <p className="hint">The linked zone sends to the speakers of its zones.</p>
+
+          <h2 className="section-title">Linked zone name</h2>
+          <div className="link-row">
+            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={item.name} aria-label="New linked zone name" />
+            <button
+              type="button"
+              className="button"
+              disabled={!newName.trim()}
+              onClick={() => { store.renameGroup(group.slug, newName); setNewName(""); }}
+            >
+              Rename
+            </button>
+            <button type="button" className="button danger" onClick={() => store.unlinkGroup(group.slug)}>
+              Unlink zones
+            </button>
+          </div>
+        </>
       ) : (
-        <Speakers zone={zone} />
+        <>
+          <h2 className="section-title">Mixer</h2>
+          <MixerRows zone={zone!} slug={zone!.slug} />
+          <h2 className="section-title">Speakers (Dante)</h2>
+          <SpeakerRows zone={zone!} />
+          <h2 className="section-title">Zone name</h2>
+          <div className="link-row">
+            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={zone!.name} aria-label="New zone name" />
+            <button
+              type="button"
+              className="button"
+              disabled={!newName.trim()}
+              onClick={() => { store.renameZone(zone!.slug, newName); setNewName(""); }}
+            >
+              Rename zone
+            </button>
+          </div>
+          <p className="hint">Move this zone to another linked group in Zones, or unlink there.</p>
+        </>
       )}
     </section>
   );

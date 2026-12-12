@@ -1,0 +1,132 @@
+using PlayerD.Zone;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Build configuration from docker-compose YAML env vars (step 2 seed).
+var seed = ZoneSettings.From(
+    builder.Configuration["PLAYERD_ZONE_NAME"],
+    builder.Configuration["PLAYERD_DANTE_NAME"],
+    builder.Configuration["PLAYERD_CHANNELS"],
+    builder.Configuration["PLAYERD_SPEAKERS"],
+    builder.Configuration["PLAYERD_HTTP_PORT"]);
+
+// Zone configuration file on the named volume /config.
+// After the first start the app keeps its own state here; the YAML
+// values are no longer used for Name/DanteName/Channels/Speakers.
+var zoneFile = builder.Configuration["PLAYERD_ZONE_FILE"] ?? "/config/zone.json";
+var zoneStore = new ZoneStore(zoneFile, seed);
+
+// Dante manager config file on the named volume /config/dante.json.
+var danteFile = builder.Configuration["PLAYERD_DANTE_FILE"] ?? "/config/dante.json";
+var danteStore = new DanteStore(danteFile);
+
+// Linked zones config file on the named volume /config/groups.json.
+var groupsFile = builder.Configuration["PLAYERD_GROUPS_FILE"] ?? "/config/groups.json";
+var groupStore = new GroupStore(groupsFile);
+
+builder.WebHost.UseUrls($"http://+:{(zoneStore.Current.Port)}");
+
+var app = builder.Build();
+
+var version = app.Configuration["PLAYERD_VERSION"] ?? "dev";
+
+// Health check (always serves current version).
+app.MapGet("/api/health", () => Results.Ok(new { status = "ok", version }));
+
+// GET /api/zone – returns the current zone settings (app state or YAML seed).
+app.MapGet("/api/zone", () => Results.Ok(zoneStore.Current));
+
+// PUT /api/zone – the web page can edit Name/DanteName/Channels/Speakers.
+// The port stays in the YAML and is never changed via this endpoint.
+app.MapPut("/api/zone", (ZoneEdit update) =>
+{
+    // When action is "edit" update the zone settings.
+    if (update.Action == "edit")
+    {
+        if (string.IsNullOrWhiteSpace(update.Name)) return Results.BadRequest(new { error = "Name is required." });
+        if (string.IsNullOrWhiteSpace(update.DanteName)) return Results.BadRequest(new { error = "Dante name is required." });
+        if (update.Channels < 1 || update.Channels > 256) return Results.BadRequest(new { error = "Channels must be 1..256." });
+        var speakers = (update.Speakers ?? new List<string>())
+            .Select(s => s.Trim())
+            .Where(s => s.Length > 0)
+            .ToList();
+        if (speakers.Count == 0) return Results.BadRequest(new { error = "At least one speaker is required." });
+        var next = new ZoneSettings(update.Name, update.DanteName, update.Channels, speakers, zoneStore.Current.Port);
+        zoneStore.Update(next);
+        return Results.Ok(next);
+    }
+    // Delete is only allowed in the edit form path: the user must type
+    // the word "delete" and the exact zone name.
+    if (update.Action == "delete")
+    {
+        if (!string.Equals(update.Confirm, "delete", StringComparison.Ordinal))
+        {
+            return Results.BadRequest(new { error = "Type delete to confirm the deletion." });
+        }
+        return zoneStore.Delete(update.Name ?? "") ? Results.Ok(new { deleted = true }) : Results.BadRequest(new { error = "Zone name does not match. The zone was not deleted." });
+    }
+    return Results.BadRequest(new { error = "Unknown action: " + update.Action });
+});
+
+// ---- Dante manager endpoints ----
+
+// GET /api/dante/devices – list Dante speakers/devices
+app.MapGet("/api/dante/devices", () => Results.Ok(danteStore.Current.Devices));
+
+// POST /api/dante/devices – add a Dante speaker/device (name + IP)
+app.MapPost("/api/dante/devices", (DanteDevice device) =>
+{
+    var err = danteStore.AddDevice(device);
+    return err != null ? Results.BadRequest(new { error = err }) : Results.Ok(danteStore.Current.Devices);
+});
+
+// DELETE /api/dante/devices/{id} – remove a Dante speaker
+app.MapDelete("/api/dante/devices/{id}", (string id) =>
+{
+    var ok = danteStore.RemoveDevice(id);
+    return ok ? Results.Ok(new { removed = true }) : Results.BadRequest(new { error = "Device not found." });
+});
+
+// GET /api/dante/patch – current speaker → zone map
+app.MapGet("/api/dante/patch", () => Results.Ok(danteStore.Current.Patch));
+
+// POST /api/dante/patch – map a speaker channel to a zone
+app.MapPost("/api/dante/patch", (DanteMap map) =>
+{
+    var err = danteStore.MapSpeaker(map);
+    return err != null ? Results.BadRequest(new { error = err }) : Results.Ok(danteStore.Current.Patch);
+});
+
+// DELETE /api/dante/patch/{id} – unmapping a speaker
+app.MapDelete("/api/dante/patch/{id}", (string id) =>
+{
+    var ok = danteStore.UnmapSpeaker(id);
+    return ok ? Results.Ok(new { unmapped = true }) : Results.BadRequest(new { error = "Map entry not found." });
+});
+
+// ---- Linked zones (combined zones) endpoints ----
+
+// GET /api/groups – linked zones and which zone belongs to which group
+app.MapGet("/api/groups", () => Results.Ok(groupStore.Current));
+
+// PUT /api/groups – replace the whole linked-zone state
+app.MapPut("/api/groups", (ZoneGroupState state) =>
+{
+    var err = groupStore.Replace(state);
+    return err != null ? Results.BadRequest(new { error = err }) : Results.Ok(groupStore.Current);
+});
+
+// ---- The WebGUI (built React app in wwwroot); unknown paths fall back to index.html so client-side routes work.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.MapFallbackToFile("index.html");
+
+app.Logger.LogInformation(
+    "Player-d zone {Name} ({DanteName}) listening on port {Port}",
+    zoneStore.Current.Name,
+    zoneStore.Current.DanteName,
+    zoneStore.Current.Port);
+
+app.Run();
+
+public partial class Program;

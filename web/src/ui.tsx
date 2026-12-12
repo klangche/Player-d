@@ -215,7 +215,7 @@ export function Art({
 }) {
   return (
     <div
-      className={`art art-${size}`}
+      className={`art art-${size}`.trim()}
       style={{ background: `linear-gradient(135deg, hsl(${hue} 55% 62%), hsl(${(hue + 60) % 360} 50% 40%))` }}
       aria-hidden
     >

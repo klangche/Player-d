@@ -1,4 +1,4 @@
-# Reusable: test everything, then build the five images for amd64 and
+# Reusable: test everything, then build the zone image for amd64 and
 # arm64. Pushes to GHCR only when `push` is true.
 name: Build
 
@@ -9,7 +9,7 @@ on:
         type: boolean
         required: true
       version:
-        description: Version baked into the core image
+        description: Version baked into the zone image
         type: string
         required: true
       tags:
@@ -28,8 +28,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - run: dotnet restore core/PlayerD.sln --locked-mode
-      - run: dotnet test core/PlayerD.sln --no-restore --nologo -v q
+      - run: dotnet restore zone/src/PlayerD.Zone/PlayerD.Zone.csproj --locked-mode
+      - run: dotnet test zone/tests/PlayerD.Zone.Tests/PlayerD.Zone.Tests.csproj --no-restore --nologo -v q
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -50,21 +50,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - service: core
+          - service: zone
             context: .
-            file: core/Dockerfile
-          - service: dante
-            context: services/placeholder
-            file: services/placeholder/Dockerfile
-          - service: spotify
-            context: services/placeholder
-            file: services/placeholder/Dockerfile
-          - service: airplay
-            context: services/placeholder
-            file: services/placeholder/Dockerfile
-          - service: tidal
-            context: services/placeholder
-            file: services/placeholder/Dockerfile
+            file: zone/Dockerfile
     steps:
       - uses: actions/checkout@v4
       - id: tags

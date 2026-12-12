@@ -202,8 +202,8 @@ Cards, each saved on its own:
 
 ## 7. Login and first run
 
-- First start: `core` generates a random password and prints it once in
-  the log (`docker compose logs core`). Only the hash is stored.
+- First start: The zone app generates a random password and prints it once in
+  the log (`docker compose logs zone-kitchen`). Only the hash is stored.
 - The login page has a single password field. There is one admin
   account in v0.2.
 - After the first login, the user must set a new password (minimum 10

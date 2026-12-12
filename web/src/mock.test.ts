@@ -10,7 +10,7 @@ import {
 } from "./mock";
 
 const base: PatchRequest = {
-  deviceId: "amp-1",
+  deviceId: "dante-s1",
   channel: 2,
   zoneSlug: "studio",
   label: "Front",
@@ -45,7 +45,7 @@ describe("canPatch", () => {
   it("refuses more speaker channels than the cap", () => {
     const rows: PatchRow[] = Array.from({ length: MAX_CHANNELS }, (_, i) => ({
       id: `p${i}`,
-      deviceId: "amp-1",
+      deviceId: "dante-s1",
       channel: i + 1,
       zoneSlug: "showroom",
       label: "S",

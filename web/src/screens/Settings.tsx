@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { fetchHealth, type Health } from "../api";
+import { deleteZone, fetchHealth, fetchZone, saveZone, type Health, type ZoneSettings } from "../api";
 import { FEATURE_STATUS } from "../mock";
 import { useStore } from "../store";
 import { Bang, NotYet } from "../ui";
@@ -20,10 +20,81 @@ export function Settings() {
   const store = useStore();
   const [health, setHealth] = useState<Health | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
+  const [zone, setZone] = useState<ZoneSettings | null>(null);
+  const [zoneError, setZoneError] = useState<string | null>(null);
+  const [zoneSaving, setZoneSaving] = useState(false);
+  const [zoneStatus, setZoneStatus] = useState<string | null>(null);
+  const [zoneName, setZoneName] = useState("");
+  const [zoneDanteName, setZoneDanteName] = useState("");
+  const [zoneChannels, setZoneChannels] = useState(2);
+  const [zoneSpeakersText, setZoneSpeakersText] = useState("Main");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteName, setDeleteName] = useState("");
+  const [deleteConfirm, setDeleteConfirm] = useState("");
 
   useEffect(() => {
     fetchHealth().then(setHealth, (error: Error) => setHealthError(error.message));
   }, []);
+
+  useEffect(() => {
+    fetchZone()
+      .then((z) => {
+        setZone(z);
+        setZoneName(z.name);
+        setZoneDanteName(z.danteName);
+        setZoneChannels(z.channels);
+        setZoneSpeakersText(z.speakers.join(", "));
+      })
+      .catch((error: Error) => setZoneError(error.message));
+  }, []);
+
+  async function save() {
+    if (!zone) return;
+    setZoneSaving(true);
+    setZoneStatus(null);
+    try {
+      const speakers = zoneSpeakersText.split(",").map((x) => x.trim()).filter(Boolean);
+      const updated = await saveZone({
+        name: zoneName.trim(),
+        danteName: zoneDanteName.trim(),
+        channels: zoneChannels,
+        speakers,
+        port: zone.port,
+      });
+      setZone(updated);
+      setZoneStatus("Saved.");
+    } catch (error) {
+      setZoneStatus(error instanceof Error ? error.message : "Save failed.");
+    } finally {
+      setZoneSaving(false);
+    }
+  }
+
+  const canDelete = Boolean(zone) && deleteConfirm === "delete" && deleteName === zone!.name;
+
+  async function confirmDelete() {
+    if (!canDelete || !zone) return;
+    setZoneSaving(true);
+    setZoneStatus(null);
+    try {
+      await deleteZone(zone.name, deleteConfirm);
+      setZone(null);
+      setIsDeleting(false);
+      setDeleteName("");
+      setDeleteConfirm("");
+      setZoneStatus("Zone deleted.");
+    } catch (error) {
+      setZoneStatus(error instanceof Error ? error.message : "Delete failed.");
+    } finally {
+      setZoneSaving(false);
+    }
+  }
+
+  function cancelDelete() {
+    setIsDeleting(false);
+    setDeleteName("");
+    setDeleteConfirm("");
+  }
 
   return (
     <section className="screen">
@@ -81,9 +152,23 @@ export function Settings() {
       <Card title="System">
         <dl className="read-only">
           <div>
-            <dt>Core</dt>
+            <dt>Zone service</dt>
             <dd>
               {health ? `ok, version ${health.version}` : healthError ? `unreachable (${healthError})` : "checking..."}
+            </dd>
+          </div>
+          <div>
+            <dt>Dante speakers</dt>
+            <dd>
+              {store.devices.length} devices · {store.patch.length} mapped
+              {store.danteLive === true ? ", saved in /config/dante.json" : store.danteLive === false ? ", mock only" : ", checking…"}
+            </dd>
+          </div>
+          <div>
+            <dt>Linked zones</dt>
+            <dd>
+              {store.groups.map((g) => g.name).join(", ") || "none"}
+              {store.groupsLive === true ? ", saved in /config/groups.json" : store.groupsLive === false ? ", mock only" : ", checking…"}
             </dd>
           </div>
         </dl>
@@ -101,7 +186,66 @@ export function Settings() {
         </div>
       </Card>
 
-      <p className="hint">Build: test build with mock data. Real values come from core in steps 3 to 11.</p>
+      <Card title="Zone">
+        {zoneError ? (
+          <p className="error">Zone app not reachable ({zoneError}). Editing needs the real zone app.</p>
+        ) : zone ? (
+          isDeleting ? (
+            <div>
+              <p className="hint">
+                Delete zone "{zone.name}"? Type <strong>delete</strong> and the exact zone name. This writes to /config/zone.json in the zone app.
+              </p>
+              <label className="field">
+                Zone name (exact)
+                <input value={deleteName} onChange={(e) => setDeleteName(e.target.value)} disabled={zoneSaving} placeholder={zone.name} />
+              </label>
+              <label className="field">
+                Type delete to confirm
+                <input value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} disabled={zoneSaving} placeholder="delete" />
+              </label>
+              <div className="modal-actions">
+                <button type="button" className="button" onClick={cancelDelete} disabled={zoneSaving}>
+                  Cancel
+                </button>
+                <button type="button" className="button danger" onClick={confirmDelete} disabled={!canDelete || zoneSaving}>
+                  {zoneSaving ? "Deleting..." : "Delete zone"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <label className="field">
+                Name
+                <input value={zoneName} onChange={(e) => setZoneName(e.target.value)} disabled={zoneSaving} />
+              </label>
+              <label className="field">
+                Dante name
+                <input value={zoneDanteName} onChange={(e) => setZoneDanteName(e.target.value)} disabled={zoneSaving} />
+              </label>
+              <label className="field">
+                Channels (1 to 256)
+                <input type="number" min={1} max={256} value={zoneChannels} onChange={(e) => setZoneChannels(Number(e.target.value))} disabled={zoneSaving} />
+              </label>
+              <label className="field">
+                Speakers, separated by comma
+                <input value={zoneSpeakersText} onChange={(e) => setZoneSpeakersText(e.target.value)} disabled={zoneSaving} />
+              </label>
+              <p className="hint">Web port: {zone.port} (set in the stack YAML, not changed here). Other values are saved in the zone app. Dante speakers are mapped in Setup · Dante manager.</p>
+              <button type="button" className="button wide" onClick={save} disabled={zoneSaving}>
+                {zoneSaving ? "Saving..." : "Save zone"}
+              </button>
+              <button type="button" className="button wide danger" onClick={() => setIsDeleting(true)}>
+                Delete zone…
+              </button>
+              {zoneStatus ? <p className="hint">{zoneStatus}</p> : null}
+            </div>
+          )
+        ) : (
+          <p className="hint">{zoneStatus ?? "Loading zone settings..."}</p>
+        )}
+      </Card>
+
+      <p className="hint">Build: test build with mock data. Real values come from the zone app in steps 2 to 11.</p>
     </section>
   );
 }
