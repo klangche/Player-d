@@ -53,7 +53,8 @@ ARG NQPTP_REF=1.2.9
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates git build-essential autoconf automake libtool pkg-config xxd \
     libasound2-dev libavahi-client-dev libssl-dev libsoxr-dev libpopt-dev \
-    libconfig-dev \
+    libconfig-dev libplist-dev libsodium-dev libgcrypt-dev uuid-dev \
+    libavutil-dev libavcodec-dev libavformat-dev libswresample-dev \
     && rm -rf /var/lib/apt/lists/*
 RUN git clone https://github.com/mikebrady/shairport-sync /src/shairport-sync \
     && cd /src/shairport-sync \
@@ -98,6 +99,8 @@ ENV PLAYERD_VERSION=$VERSION \
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libasound2 ca-certificates curl libavahi-client3 libssl3 libsoxr0 \
     libpopt0 libconfig9 avahi-daemon \
+    libplist3 libsodium23 libgcrypt20 libuuid1 \
+    libavutil57 libavcodec59 libavformat59 libswresample4 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY zone/alsa-inferno.conf /etc/asound.conf
