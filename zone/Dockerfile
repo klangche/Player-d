@@ -45,31 +45,26 @@ WORKDIR /src
 RUN cargo build --release -p librespot
 
 # shairport-sync: AirPlay 2 receiver, outputs raw PCM to a pipe.
+# nqptp: timing helper required by AirPlay 2. Built in the same stage
+# to share the Debian build toolchain.
 FROM debian:bookworm AS shairport
 ARG SHAIRPORT_REF=4.3.5
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates git build-essential autoconf automake libtool pkg-config \
     libasound2-dev libavahi-client-dev libssl-dev libsoxr-dev libpopt-dev \
-    libconfig-dev avahi-daemon \
+    libconfig-dev \
     && rm -rf /var/lib/apt/lists/*
-RUN git clone https://github.com/mikebrady/shairport-sync /src \
-    && cd /src \
+RUN git clone https://github.com/mikebrady/shairport-sync /src/shairport-sync \
+    && cd /src/shairport-sync \
     && git checkout "$SHAIRPORT_REF"
-WORKDIR /src
+WORKDIR /src/shairport-sync
 RUN autoreconf -fi \
     && ./configure --with-airplay-2 --with-pipe --with-stdout --with-avahi \
         --with-ssl=openssl --with-soxr --sysconfdir=/etc \
     && make -j$(nproc) \
     && make install
-
-# nqptp: timing helper required by AirPlay 2.
-FROM debian:bookworm AS nqptp
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates git build-essential autoconf automake libtool pkg-config \
-    libavahi-client-dev \
-    && rm -rf /var/lib/apt/lists/*
-RUN git clone https://github.com/mikebrady/nqptp /src
-WORKDIR /src
+RUN git clone https://github.com/mikebrady/nqptp /src/nqptp
+WORKDIR /src/nqptp
 RUN autoreconf -fi \
     && ./configure \
     && make -j$(nproc) \
@@ -109,7 +104,7 @@ COPY --from=inferno /src/target/release/libasound_module_pcm_inferno.so /tmp/
 COPY --from=statime /src/target/release/statime /usr/local/bin/statime
 COPY --from=librespot /src/target/release/librespot /usr/local/bin/librespot
 COPY --from=shairport /usr/local/bin/shairport-sync /usr/local/bin/shairport-sync
-COPY --from=nqptp /usr/local/bin/nqptp /usr/local/bin/nqptp
+COPY --from=shairport /usr/local/bin/nqptp /usr/local/bin/nqptp
 COPY zone/spotify-event.sh /usr/local/bin/spotify-event.sh
 # Debian keeps ALSA plugins in the multiarch dir. libasound2 does not
 # create it, so make it first.

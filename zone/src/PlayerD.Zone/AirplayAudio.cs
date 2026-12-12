@@ -39,7 +39,7 @@ public sealed class AirplayAudio : IDisposable
         {
             var psi = new ProcessStartInfo("shairport-sync")
             {
-                Arguments = $"--name \"{_zoneName}\" -o pipe {_fifoPath}",
+                Arguments = $"--name \"{_zoneName}\" -o pipe -- {_fifoPath}",
                 UseShellExecute = false,
                 CreateNoWindow = true,
             };

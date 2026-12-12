@@ -187,11 +187,16 @@ app.MapPost("/api/spotify/event", (Dictionary<string, string> fields) =>
 // ---- AirPlay endpoints ----
 
 // GET /api/airplay – receiver status.
-app.MapGet("/api/airplay", () => Results.Ok(new
+app.MapGet("/api/airplay", () =>
 {
-    running = airplay.Running,
-    status = airplayStore.Status,
-}));
+    // Keep the in-memory store in sync with the receiver process.
+    airplayStore.SetStatus(airplay.Running ? "running" : "stopped");
+    return Results.Ok(new
+    {
+        running = airplay.Running,
+        status = airplayStore.Status,
+    });
+});
 
 // ---- Linked zones (combined zones) endpoints ----
 
