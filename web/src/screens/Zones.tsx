@@ -75,7 +75,11 @@ export function Zones() {
                         : "Nothing playing"}
                   </p>
                   <span className="badge">
-                    {group ? "Linked zones" : `${SOURCE_LABEL[item.active]}${linkedName ? ` · in ${linkedName}` : ""}`}
+                    {group
+                      ? "Linked zones"
+                      : linkedName === SOURCE_LABEL[item.active]
+                        ? `${SOURCE_LABEL[item.active]} source`
+                        : `${SOURCE_LABEL[item.active]}${linkedName ? ` · in ${linkedName}` : ""}`}
                   </span>
                 </div>
               </Link>
