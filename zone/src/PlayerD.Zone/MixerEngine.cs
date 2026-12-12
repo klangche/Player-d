@@ -178,7 +178,7 @@ public sealed class MixerEngine : IDisposable
                 Array.Clear(right);
                 var state = _store.Current;
                 var dante = state.Source("dante");
-                var danteGain = MixerMath.SourceGain(dante.Level, state.Muted || dante.Muted);
+                var danteGain = MixerMath.SourceGain(state.Master, dante.Level, state.Muted || dante.Muted);
                 if (capture != IntPtr.Zero)
                 {
                     MixerMath.AddSource(left, right, rxBytes, frames, layout.RxChannels, danteGain);

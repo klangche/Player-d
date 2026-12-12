@@ -19,9 +19,13 @@ public static class MixerMath
         return clamped <= MinDb ? 0 : Math.Pow(10, clamped / 20.0);
     }
 
-    /// <summary>The applied gain in dB for one source on one speaker.</summary>
+    /// <summary>
+    /// The applied gain in dB for one source on one speaker. The zone max
+    /// (master) is a ceiling: the source and speaker levels add up, but
+    /// the result never exceeds the zone max.
+    /// </summary>
     public static int GainDb(int master, int source, int speaker) =>
-        ClampDb(ClampDb(master) + ClampDb(source) + ClampDb(speaker));
+        ClampDb(Math.Min(ClampDb(master), ClampDb(source) + ClampDb(speaker)));
 
     /// <summary>The applied linear gain; a mute is silence.</summary>
     public static double Gain(int master, int source, int speaker, bool muted) =>
@@ -31,9 +35,16 @@ public static class MixerMath
     public static double SourceGain(int source, bool muted) =>
         muted ? 0 : Linear(source);
 
-    /// <summary>The linear gain of one speaker, including the master level.</summary>
+    /// <summary>The linear gain of one source, capped at the zone max.</summary>
+    public static double SourceGain(int master, int source, bool muted) =>
+        muted ? 0 : Linear(Math.Min(ClampDb(master), ClampDb(source)));
+
+    /// <summary>
+    /// The linear gain of one speaker. The zone max (master) is a ceiling
+    /// on the speaker level.
+    /// </summary>
     public static double SpeakerGain(int master, int speaker, bool muted) =>
-        muted ? 0 : Linear(ClampDb(master) + ClampDb(speaker));
+        muted ? 0 : Linear(Math.Min(ClampDb(master), ClampDb(speaker)));
 
     /// <summary>
     /// Adds one interleaved s32le source to the stereo bus. One channel
