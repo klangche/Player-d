@@ -49,6 +49,7 @@ RUN cargo build --release -p librespot
 # to share the Debian build toolchain.
 FROM debian:bookworm AS shairport
 ARG SHAIRPORT_REF=4.3.5
+ARG NQPTP_REF=1.2.9
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates git build-essential autoconf automake libtool pkg-config \
     libasound2-dev libavahi-client-dev libssl-dev libsoxr-dev libpopt-dev \
@@ -63,7 +64,9 @@ RUN autoreconf -fi \
         --with-ssl=openssl --with-soxr --sysconfdir=/etc \
     && make -j$(nproc) \
     && make install
-RUN git clone https://github.com/mikebrady/nqptp /src/nqptp
+RUN git clone https://github.com/mikebrady/nqptp /src/nqptp \
+    && cd /src/nqptp \
+    && git checkout "$NQPTP_REF"
 WORKDIR /src/nqptp
 RUN autoreconf -fi \
     && ./configure \
