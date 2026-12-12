@@ -165,8 +165,11 @@ export function Settings() {
             </dd>
           </div>
           <div>
-            <dt>Linked zones (mock)</dt>
-            <dd>{store.groups.map((g) => g.name).join(", ") || "none"}</dd>
+            <dt>Linked zones</dt>
+            <dd>
+              {store.groups.map((g) => g.name).join(", ") || "none"}
+              {store.groupsLive === true ? ", saved in /config/groups.json" : store.groupsLive === false ? ", mock only" : ", checking…"}
+            </dd>
           </div>
         </dl>
         <div className="settings-row">

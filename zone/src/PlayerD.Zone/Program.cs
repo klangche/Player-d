@@ -20,6 +20,10 @@ var zoneStore = new ZoneStore(zoneFile, seed);
 var danteFile = builder.Configuration["PLAYERD_DANTE_FILE"] ?? "/config/dante.json";
 var danteStore = new DanteStore(danteFile);
 
+// Linked zones config file on the named volume /config/groups.json.
+var groupsFile = builder.Configuration["PLAYERD_GROUPS_FILE"] ?? "/config/groups.json";
+var groupStore = new GroupStore(groupsFile);
+
 builder.WebHost.UseUrls($"http://+:{(zoneStore.Current.Port)}");
 
 var app = builder.Build();
@@ -100,12 +104,16 @@ app.MapDelete("/api/dante/patch/{id}", (string id) =>
     return ok ? Results.Ok(new { unmapped = true }) : Results.BadRequest(new { error = "Map entry not found." });
 });
 
-// GET /api/dante/groups – list linked zones
-app.MapGet("/api/dante/groups", () =>
+// ---- Linked zones (combined zones) endpoints ----
+
+// GET /api/groups – linked zones and which zone belongs to which group
+app.MapGet("/api/groups", () => Results.Ok(groupStore.Current));
+
+// PUT /api/groups – replace the whole linked-zone state
+app.MapPut("/api/groups", (ZoneGroupState state) =>
 {
-    var allZones = new List<ZoneSettings>();
-    // We don't have direct group access here; return patch + devices only.
-    return Results.Ok(new { devices = danteStore.Current.Devices.Count, patches = danteStore.Current.Patch.Count });
+    var err = groupStore.Replace(state);
+    return err != null ? Results.BadRequest(new { error = err }) : Results.Ok(groupStore.Current);
 });
 
 // ---- The WebGUI (built React app in wwwroot); unknown paths fall back to index.html so client-side routes work.

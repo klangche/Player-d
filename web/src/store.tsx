@@ -1,18 +1,24 @@
-// Store for the test build (#66). Zones and linking live in memory.
+// Store for the test build (#66). Zone levels and sources live in memory.
 // Dante speakers and the speaker → zone map load from the zone app
-// (/api/dante/*) and save to /config/dante.json. When the zone app is
-// not reachable, the mock seeds stay and changes stay in memory.
+// (/api/dante/*) and save to /config/dante.json. Linked zones load from
+// /api/groups and save to /config/groups.json. When the zone app is not
+// reachable, the mock seeds stay and changes stay in memory.
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   addDanteDevice,
   fetchDanteDevices,
   fetchDantePatch,
+  fetchZoneGroups,
   mapDanteSpeaker,
   removeDanteDevice,
+  saveZoneGroups,
   unmapDanteSpeaker,
   type DanteDevice,
   type DanteMap,
+  type LinkedZone,
+  type ZoneGroups,
+  type ZoneLink,
 } from "./api";
 import {
   canPatch,
@@ -45,6 +51,10 @@ export interface Store {
   danteLive: boolean | null;
   /** Why the zone app is not reachable, when danteLive is false. */
   danteError: string | null;
+  /** Same as danteLive, for the linked zones in /config/groups.json. */
+  groupsLive: boolean | null;
+  /** Why the linked zones are not saved in the zone app. */
+  groupsError: string | null;
   zone(slug: string): Zone | undefined;
   group(slug: string): ZoneGroup | undefined;
   /** Real zones plus named groups ("All zones" first), for lists. */
@@ -135,6 +145,44 @@ function syncSpeakers(zones: Zone[], devices: Device[], patch: PatchRow[]): Zone
   });
 }
 
+/** The zone app stores linked zones and links; sources stay in memory. */
+function groupsPayload(groups: ZoneGroup[], zones: Zone[]): ZoneGroups {
+  return {
+    groups: groups.map((group) => ({
+      slug: group.slug,
+      name: group.name,
+      master: group.master,
+      muted: group.muted,
+      active: group.active,
+      sends: group.sends ?? {},
+    })),
+    links: zones
+      .filter((zone) => Boolean(zone.groupSlug))
+      .map((zone) => ({ zoneSlug: zone.slug, groupSlug: zone.groupSlug! })),
+  };
+}
+
+function groupFromApi(entry: LinkedZone, old: ZoneGroup | undefined): ZoneGroup {
+  return {
+    slug: entry.slug,
+    name: entry.name,
+    master: entry.master ?? 70,
+    muted: entry.muted ?? false,
+    active: (entry.active as SourceKind) || "all",
+    sources: old?.sources ?? [],
+    playing: old?.playing ?? {},
+    sends: entry.sends ?? {},
+  };
+}
+
+/** Sets each zone's linked group from the saved links. */
+function applyLinks(zones: Zone[], links: ZoneLink[]): Zone[] {
+  return zones.map((zone) => {
+    const link = links.find((item) => item.zoneSlug === zone.slug);
+    return { ...zone, groupSlug: link?.groupSlug || undefined };
+  });
+}
+
 let nextId = 100;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -144,8 +192,50 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [patch, setPatch] = useState<PatchRow[]>(seedPatch);
   const [danteLive, setDanteLive] = useState<boolean | null>(null);
   const [danteError, setDanteError] = useState<string | null>(null);
+  const [groupsLive, setGroupsLive] = useState<boolean | null>(null);
+  const [groupsError, setGroupsError] = useState<string | null>(null);
   const zonesRef = useRef(zones);
   zonesRef.current = zones;
+  const groupsRef = useRef(groups);
+  groupsRef.current = groups;
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const seedSaved = useRef(false);
+
+  /** Saves the linked zones in the zone app. Slider moves are batched. */
+  function queueSaveGroups(nextGroups: ZoneGroup[], nextZones: Zone[]) {
+    if (groupsLive !== true) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      void saveZoneGroups(groupsPayload(nextGroups, nextZones)).catch((error) => setGroupsError(messageOf(error)));
+    }, 300);
+  }
+
+  async function loadGroups() {
+    try {
+      const state = await fetchZoneGroups();
+      if (state.groups.length === 0 && state.links.length === 0) {
+        // First start: the app has no linked zones yet. Save the seed once.
+        if (seedSaved.current) return;
+        seedSaved.current = true;
+        const seed = seedGroups();
+        setGroups(seed);
+        setGroupsLive(true);
+        setGroupsError(null);
+        await saveZoneGroups(groupsPayload(seed, zonesRef.current));
+        return;
+      }
+      const nextGroups = state.groups.map((entry) =>
+        groupFromApi(entry, groupsRef.current.find((group) => group.slug === entry.slug)),
+      );
+      setGroups(nextGroups);
+      setZones((current) => applyLinks(current, state.links));
+      setGroupsLive(true);
+      setGroupsError(null);
+    } catch (error) {
+      setGroupsLive(false);
+      setGroupsError(messageOf(error));
+    }
+  }
 
   async function loadDante() {
     try {
@@ -165,7 +255,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void loadDante();
-    // Run once on load; loadDante reads the current zones through zonesRef.
+    void loadGroups();
+    // Run once on load; the loaders read the current zones through zonesRef.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -187,6 +278,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       patch,
       danteLive,
       danteError,
+      groupsLive,
+      groupsError,
       zone: findZone,
       group: findGroup,
       allZones: () => [...groups, ...zones],
@@ -195,7 +288,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setZones((current) => current.map((zone) => (zone.slug === slug ? { ...zone, ...change } : zone)));
       },
       setGroup: (slug, change) => {
-        setGroups((current) => current.map((group) => (group.slug === slug ? { ...group, ...change } : group)));
+        const next = groups.map((group) => (group.slug === slug ? { ...group, ...change } : group));
+        setGroups(next);
+        queueSaveGroups(next, zones);
       },
       renameZone: (slug, name) => {
         const clean = name.trim();
@@ -205,14 +300,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       renameGroup: (slug, name) => {
         const clean = name.trim();
         if (!clean) return;
-        setGroups((current) => current.map((group) => (group.slug === slug ? { ...group, name: clean } : group)));
+        const next = groups.map((group) => (group.slug === slug ? { ...group, name: clean } : group));
+        setGroups(next);
+        queueSaveGroups(next, zones);
       },
       setZoneGroup: (zoneSlug, groupSlug) => {
-        setZones((current) =>
-          current.map((zone) =>
-            zone.slug === zoneSlug ? { ...zone, groupSlug: groupSlug || undefined } : zone,
-          ),
+        const nextZones = zones.map((zone) =>
+          zone.slug === zoneSlug ? { ...zone, groupSlug: groupSlug || undefined } : zone,
         );
+        setZones(nextZones);
+        queueSaveGroups(groups, nextZones);
       },
       createGroup: (name, zoneSlugs) => {
         const clean = name.trim() || "Linked zones";
@@ -222,20 +319,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         const sends: Record<string, number> = {};
         for (const zoneSlug of zoneSlugs) sends[zoneSlug] = 70;
-        setGroups((current) => [
-          ...current,
+        const nextGroups: ZoneGroup[] = [
+          ...groups,
           { slug, name: clean, master: 70, muted: false, active: "all", sources: [], playing: {}, sends },
-        ]);
-        setZones((current) =>
-          current.map((zone) => (zoneSlugs.includes(zone.slug) ? { ...zone, groupSlug: slug } : zone)),
-        );
+        ];
+        const nextZones = zones.map((zone) => (zoneSlugs.includes(zone.slug) ? { ...zone, groupSlug: slug } : zone));
+        setGroups(nextGroups);
+        setZones(nextZones);
+        queueSaveGroups(nextGroups, nextZones);
         return slug;
       },
       unlinkGroup: (groupSlug) => {
-        setZones((current) =>
-          current.map((zone) => (zone.groupSlug === groupSlug ? { ...zone, groupSlug: undefined } : zone)),
+        const nextZones = zones.map((zone) =>
+          zone.groupSlug === groupSlug ? { ...zone, groupSlug: undefined } : zone,
         );
-        setGroups((current) => current.filter((group) => group.slug !== groupSlug));
+        const nextGroups = groups.filter((group) => group.slug !== groupSlug);
+        setZones(nextZones);
+        setGroups(nextGroups);
+        queueSaveGroups(nextGroups, nextZones);
       },
       setSource: (slug, kind, change) => {
         const apply = <T extends AnyZone>(item: T): T => ({
@@ -262,13 +363,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         );
       },
       setSend: (groupSlug, targetSlug, level) => {
-        setGroups((current) =>
-          current.map((group) =>
-            group.slug !== groupSlug
-              ? group
-              : { ...group, sends: { ...group.sends, [targetSlug]: clampLevel(level) } },
-          ),
+        const next = groups.map((group) =>
+          group.slug !== groupSlug
+            ? group
+            : { ...group, sends: { ...group.sends, [targetSlug]: clampLevel(level) } },
         );
+        setGroups(next);
+        queueSaveGroups(next, zones);
       },
       patchChannel: async (request) => {
         const reason = canPatch(patch, request, zones.length);
@@ -367,8 +468,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       zonesIn: (groupSlug) => zonesInGroup(zones, groupSlug),
       reset: () => {
         nextId = 100;
-        setZones(seedZones());
-        setGroups(seedGroups());
+        const nextZones = seedZones();
+        const nextGroups = seedGroups();
+        setZones(nextZones);
+        setGroups(nextGroups);
+        if (groupsLive === true) {
+          void saveZoneGroups(groupsPayload(nextGroups, nextZones)).catch((error) => setGroupsError(messageOf(error)));
+        }
         if (danteLive) {
           void loadDante();
         } else {
@@ -377,7 +483,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [zones, groups, devices, patch, danteLive, danteError]);
+  }, [zones, groups, devices, patch, danteLive, danteError, groupsLive, groupsError]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

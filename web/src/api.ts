@@ -134,3 +134,42 @@ export async function unmapDanteSpeaker(id: string, fetcher: typeof fetch = fetc
   const response = await fetcher(`/api/dante/patch/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (!response.ok) throw await failure("Unmap speaker", response);
 }
+
+/** One named combined zone. Matches the zone app `ZoneGroup`. */
+export interface LinkedZone {
+  slug: string;
+  name: string;
+  master: number;
+  muted: boolean;
+  active: string;
+  sends: Record<string, number>;
+}
+
+/** A zone in a linked zone. Matches the zone app `ZoneLink`. */
+export interface ZoneLink {
+  zoneSlug: string;
+  groupSlug: string;
+}
+
+/** Matches the zone app `ZoneGroupState`. */
+export interface ZoneGroups {
+  groups: LinkedZone[];
+  links: ZoneLink[];
+}
+
+export async function fetchZoneGroups(fetcher: typeof fetch = fetch): Promise<ZoneGroups> {
+  const response = await fetcher("/api/groups");
+  if (!response.ok) throw await failure("Load linked zones", response);
+  return (await response.json()) as ZoneGroups;
+}
+
+/** Replaces the whole linked-zone state. Returns the state from the zone app. */
+export async function saveZoneGroups(state: ZoneGroups, fetcher: typeof fetch = fetch): Promise<ZoneGroups> {
+  const response = await fetcher("/api/groups", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(state),
+  });
+  if (!response.ok) throw await failure("Save linked zones", response);
+  return (await response.json()) as ZoneGroups;
+}

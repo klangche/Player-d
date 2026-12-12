@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchDantePatch, fetchHealth, mapDanteSpeaker } from "./api";
+import { fetchDantePatch, fetchHealth, fetchZoneGroups, mapDanteSpeaker, saveZoneGroups } from "./api";
 
 describe("fetchHealth", () => {
   it("returns the parsed health body", async () => {
@@ -50,5 +50,29 @@ describe("Dante manager API", () => {
         fetcher as typeof fetch,
       ),
     ).rejects.toThrow("Rx 1 is already mapped.");
+  });
+});
+
+describe("linked zones API", () => {
+  const state = {
+    groups: [{ slug: "garden", name: "Garden", master: 60, muted: false, active: "all", sends: { showroom: 55 } }],
+    links: [{ zoneSlug: "showroom", groupSlug: "garden" }],
+  };
+
+  it("reads linked zones and links from the zone app", async () => {
+    const fetcher = async () => new Response(JSON.stringify(state), { status: 200 });
+    const loaded = await fetchZoneGroups(fetcher as typeof fetch);
+    expect(loaded.groups[0].name).toBe("Garden");
+    expect(loaded.links[0].groupSlug).toBe("garden");
+  });
+
+  it("puts the whole linked-zone state", async () => {
+    let body: unknown;
+    const fetcher = async (_url: RequestInfo | URL, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify(state), { status: 200 });
+    };
+    await saveZoneGroups(state, fetcher as typeof fetch);
+    expect(body).toEqual(state);
   });
 });

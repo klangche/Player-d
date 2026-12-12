@@ -305,7 +305,7 @@ export const FEATURE_STATUS: FeatureStatus[] = [
   { name: "Dante Rx patch table and rules", state: "works", note: "Saved in /config/dante.json in the zone app; nothing is sent to a device yet." },
   { name: "Dante Tx (inputs into a zone)", state: "works", note: "Speaker mapped per Dante device; free zone grouping" },
   { name: "Zone structure editing", state: "works", note: "Name, Dante name, channels and speakers are saved in the zone app. YAML seeds the first start." },
-  { name: "Zone groups (linked zones)", state: "works", note: "Any zones can link into a named combined zone. In memory only." },
+  { name: "Zone groups (linked zones)", state: "works", note: "Any zones can link into a named combined zone. Saved in /config/groups.json in the zone app." },
   { name: "Real health and version", state: "works", note: "Read from zone at /api/health." },
   { name: "Login and first-run password", state: "missing", note: "Step 4 (zone) and step 11 (main)." },
   { name: "Dante discovery and pairing", state: "missing", note: "Step 3 (zone) and step 8 (controller)." },
