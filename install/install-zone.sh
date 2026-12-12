@@ -66,7 +66,9 @@ apt-get update
 apt-get install -y --no-install-recommends \
     ca-certificates curl git build-essential autoconf automake libtool pkg-config \
     libasound2-dev libavahi-client-dev libssl-dev libsoxr-dev libpopt-dev \
-    libconfig-dev avahi-daemon xxd
+    libconfig-dev libplist-dev libsodium-dev libgcrypt-dev uuid-dev \
+    libavutil-dev libavcodec-dev libavformat-dev libswresample-dev \
+    avahi-daemon xxd
 
 # ---- toolchains ----
 
