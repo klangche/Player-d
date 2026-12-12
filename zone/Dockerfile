@@ -67,7 +67,7 @@ ENV PLAYERD_VERSION=$VERSION \
     PLAYERD_INPUTS=2 \
     PLAYERD_SPEAKERS=Main
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libasound2 ca-certificates \
+    libasound2 ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 
 COPY zone/alsa-inferno.conf /etc/asound.conf
