@@ -15,7 +15,7 @@ public sealed class GroupStore
     public GroupStore(string path)
     {
         _path = path;
-        Current = Load(path) ?? Empty();
+        Current = Load(path) ?? Seed();
         if (!File.Exists(path))
         {
             Save(Current);
@@ -65,7 +65,18 @@ public sealed class GroupStore
         return null;
     }
 
-    private static ZoneGroupState Empty() => new() { Groups = new List<ZoneGroup>(), Links = new List<ZoneLink>() };
+    /// <summary>
+    /// The first-start seed: one "All zones" group and no links. The app
+    /// does not know the other zones, so it seeds no zone levels here.
+    /// </summary>
+    private static ZoneGroupState Seed() => new()
+    {
+        Groups = new List<ZoneGroup>
+        {
+            new() { Slug = "all-zones", Name = "All zones", Master = 65, Muted = false, Active = "all", Sends = new Dictionary<string, int>() },
+        },
+        Links = new List<ZoneLink>(),
+    };
 
     private void Update(ZoneGroupState next)
     {

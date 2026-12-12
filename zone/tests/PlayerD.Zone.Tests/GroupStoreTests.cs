@@ -54,7 +54,31 @@ public class GroupStoreTests : IDisposable
         var error = store.Replace(State(new[] { new ZoneGroup { Slug = "party", Name = " " } }));
 
         Assert.NotNull(error);
-        Assert.Empty(store.Current.Groups!);
+        Assert.Equal("all-zones", Assert.Single(store.Current.Groups!).Slug);
+    }
+
+    [Fact]
+    public void First_start_seeds_the_All_zones_group()
+    {
+        var store = new GroupStore(_path);
+
+        var group = Assert.Single(store.Current.Groups!);
+        Assert.Equal("all-zones", group.Slug);
+        Assert.Equal("All zones", group.Name);
+        Assert.Empty(store.Current.Links!);
+        Assert.True(File.Exists(_path));
+    }
+
+    [Fact]
+    public void The_seed_is_not_written_again_after_the_groups_are_removed()
+    {
+        var store = new GroupStore(_path);
+        Assert.Null(store.Replace(new ZoneGroupState()));
+
+        var second = new GroupStore(_path);
+
+        Assert.Empty(second.Current.Groups!);
+        Assert.Empty(second.Current.Links!);
     }
 
     [Fact]
@@ -67,7 +91,7 @@ public class GroupStoreTests : IDisposable
             new[] { new ZoneLink { ZoneSlug = "studio", GroupSlug = "missing" } }));
 
         Assert.NotNull(error);
-        Assert.Empty(store.Current.Groups!);
+        Assert.Single(store.Current.Groups!);
         Assert.Empty(store.Current.Links!);
     }
 

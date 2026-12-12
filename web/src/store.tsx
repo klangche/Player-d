@@ -199,7 +199,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const groupsRef = useRef(groups);
   groupsRef.current = groups;
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const seedSaved = useRef(false);
 
   /** Saves the linked zones in the zone app. Slider moves are batched. */
   function queueSaveGroups(nextGroups: ZoneGroup[], nextZones: Zone[]) {
@@ -213,17 +212,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   async function loadGroups() {
     try {
       const state = await fetchZoneGroups();
-      if (state.groups.length === 0 && state.links.length === 0) {
-        // First start: the app has no linked zones yet. Save the seed once.
-        if (seedSaved.current) return;
-        seedSaved.current = true;
-        const seed = seedGroups();
-        setGroups(seed);
-        setGroupsLive(true);
-        setGroupsError(null);
-        await saveZoneGroups(groupsPayload(seed, zonesRef.current));
-        return;
-      }
       const nextGroups = state.groups.map((entry) =>
         groupFromApi(entry, groupsRef.current.find((group) => group.slug === entry.slug)),
       );
