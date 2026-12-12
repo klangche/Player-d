@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { LAYOUT_LABEL, MAX_CHANNELS, speakerChannelCount, type Layout } from "../mock";
 import { useStore, usedChannels } from "../store";
-import { Bang, NotYet } from "../ui";
+import { Bang, Link, NotYet } from "../ui";
 
 export function Patch() {
   const store = useStore();
@@ -46,6 +46,15 @@ export function Patch() {
           Scan
         </NotYet>
       </header>
+
+      <nav className="setup-tabs" aria-label="Setup">
+        <Link to="/setup/dante" className="setup-tab active">
+          Dante patch
+        </Link>
+        <NotYet reason="The Dante matrix (Tx inputs into zones) is not built yet (step 8). This is where it will open." className="setup-tab">
+          Dante matrix
+        </NotYet>
+      </nav>
 
       <p className="counts">
         Speaker channels <strong>{speakers}</strong>/{MAX_CHANNELS}

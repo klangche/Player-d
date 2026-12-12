@@ -1,5 +1,8 @@
 // Test-build store (#66): zones and patch live in memory.
 // Every action here is local; nothing is sent to core.
+//
+// Volume: the zone master is the max. A source or speaker level stays at
+// or below it. The "All zones" master sets every zone's max.
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import {
@@ -14,6 +17,7 @@ import {
   type Speaker,
   type Zone,
 } from "./mock";
+import { clampDb } from "./volume";
 
 export interface Store {
   zones: Zone[];
@@ -23,7 +27,6 @@ export interface Store {
   setZone(slug: string, change: Partial<Zone>): void;
   setSource(slug: string, kind: Zone["active"], change: Partial<Zone["sources"][number]>): void;
   setSpeaker(zoneSlug: string, speakerId: string, change: Partial<Speaker>): void;
-  setSend(zoneSlug: string, targetSlug: string, level: number): void;
   patchChannel(request: PatchRequest): string | null;
   removePatch(rowId: string): void;
   reset(): void;
@@ -39,8 +42,14 @@ export function useStore(): Store {
   return store;
 }
 
-function clampLevel(level: number): number {
-  return Math.max(0, Math.min(100, Math.round(level)));
+/** Set a zone max and pull its sources and speakers down to it. */
+function limitToMaster(zone: Zone, master: number): Zone {
+  return {
+    ...zone,
+    master,
+    sources: zone.sources.map((source) => (source.level > master ? { ...source, level: master } : source)),
+    speakers: zone.speakers.map((speaker) => (speaker.level > master ? { ...speaker, level: master } : speaker)),
+  };
 }
 
 let nextId = 100;
@@ -52,7 +61,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const store = useMemo<Store>(() => {
     const updateZone = (slug: string, change: Partial<Zone>) => {
-      setZones((current) => current.map((zone) => (zone.slug === slug ? { ...zone, ...change } : zone)));
+      setZones((current) => {
+        const master = change.master === undefined ? undefined : clampDb(change.master);
+        const next = current.map((zone) => {
+          if (zone.slug !== slug) {
+            return zone;
+          }
+          if (master === undefined) {
+            return { ...zone, ...change };
+          }
+          return limitToMaster({ ...zone, ...change, master }, master);
+        });
+        if (master === undefined) {
+          return next;
+        }
+        if (slug === "all-zones") {
+          // One group max: it applies to every zone.
+          return next.map((zone) =>
+            zone.slug === "all-zones" ? zone : limitToMaster({ ...zone, muted: change.muted ?? zone.muted }, master),
+          );
+        }
+        // A real zone changed: the group shows the loudest zone.
+        const loudest = Math.max(
+          ...next.filter((zone) => zone.slug !== "all-zones").map((zone) => zone.master),
+        );
+        return next.map((zone) => (zone.slug === "all-zones" ? { ...zone, master: loudest } : zone));
+      });
     };
 
     const findZone = (slug: string) => zones.find((zone) => zone.slug === slug);
@@ -65,41 +99,36 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setZone: updateZone,
       setSource: (slug, kind, change) => {
         setZones((current) =>
-          current.map((zone) =>
-            zone.slug !== slug
-              ? zone
-              : {
-                  ...zone,
-                  sources: zone.sources.map((source) =>
-                    source.kind === kind ? { ...source, ...change } : source,
-                  ),
-                },
-          ),
+          current.map((zone) => {
+            if (zone.slug !== slug) {
+              return zone;
+            }
+            const level = change.level === undefined ? undefined : Math.min(clampDb(change.level), zone.master);
+            return {
+              ...zone,
+              sources: zone.sources.map((source) =>
+                source.kind === kind ? { ...source, ...change, ...(level === undefined ? {} : { level }) } : source,
+              ),
+            };
+          }),
         );
       },
       setSpeaker: (zoneSlug, speakerId, change) => {
         setZones((current) =>
-          current.map((zone) =>
-            zone.slug !== zoneSlug
-              ? zone
-              : {
-                  ...zone,
-                  speakers: zone.speakers.map((speaker) =>
-                    speaker.id === speakerId
-                      ? { ...speaker, ...change, level: change.level === undefined ? speaker.level : clampLevel(change.level) }
-                      : speaker,
-                  ),
-                },
-          ),
-        );
-      },
-      setSend: (zoneSlug, targetSlug, level) => {
-        setZones((current) =>
-          current.map((zone) =>
-            zone.slug !== zoneSlug
-              ? zone
-              : { ...zone, sends: { ...zone.sends, [targetSlug]: clampLevel(level) } },
-          ),
+          current.map((zone) => {
+            if (zone.slug !== zoneSlug) {
+              return zone;
+            }
+            const level = change.level === undefined ? undefined : Math.min(clampDb(change.level), zone.master);
+            return {
+              ...zone,
+              speakers: zone.speakers.map((speaker) =>
+                speaker.id === speakerId
+                  ? { ...speaker, ...change, ...(level === undefined ? {} : { level }) }
+                  : speaker,
+              ),
+            };
+          }),
         );
       },
       patchChannel: (request) => {
@@ -116,14 +145,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           label: request.label,
           device: device?.name ?? request.deviceId,
           layout: request.layout,
-          level: 60,
+          level: -24,
           muted: false,
           signal: false,
         };
         setZones((current) =>
           current.map((zone) =>
             zone.slug === request.zoneSlug
-              ? { ...zone, speakers: [...zone.speakers, speaker] }
+              ? { ...zone, speakers: [...zone.speakers, { ...speaker, level: Math.min(speaker.level, zone.master) }] }
               : zone,
           ),
         );
