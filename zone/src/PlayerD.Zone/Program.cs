@@ -28,6 +28,9 @@ var groupStore = new GroupStore(groupsFile);
 var mixerFile = builder.Configuration["PLAYERD_MIXER_FILE"] ?? "/config/mixer.json";
 var mixerStore = new MixerStore(mixerFile);
 
+// Spotify Connect receiver state (now playing from librespot).
+var spotifyStore = new SpotifyStore();
+
 // Dante stream sizes. Inputs are the sources into the zone; the speaker
 // outputs come from the zone channel count.
 var inputs = int.TryParse(builder.Configuration["PLAYERD_INPUTS"], out var parsedInputs)
@@ -46,9 +49,15 @@ var app = builder.Build();
 // One Dante device: inputs (RX) and one output per speaker channel (TX).
 Func<MixerLayout> currentLayout = () =>
     MixerLayout.From(zoneStore.Current, danteStore.Current.Patch, inputs, sampleRate);
-var mixer = new MixerEngine(mixerStore, currentLayout, app.Logger);
+
+// Spotify Connect receiver: librespot writes PCM to a FIFO.
+var spotifyFifo = builder.Configuration["PLAYERD_SPOTIFY_FIFO"] ?? "/tmp/spotify.fifo";
+var spotify = new SpotifyAudio(spotifyFifo, sampleRate, zoneStore.Current.Name, app.Logger);
+
+var mixer = new MixerEngine(mixerStore, currentLayout, app.Logger, spotify);
 mixer.Start();
-app.Lifetime.ApplicationStopping.Register(mixer.Stop);
+spotify.Start();
+app.Lifetime.ApplicationStopping.Register(() => { spotify.Stop(); mixer.Stop(); });
 
 var version = app.Configuration["PLAYERD_VERSION"] ?? "dev";
 
@@ -148,6 +157,24 @@ app.MapGet("/api/mixer", () => Results.Ok(new
 
 // PUT /api/mixer – replace the levels; the audio path reads them next block.
 app.MapPut("/api/mixer", (MixerState state) => Results.Ok(mixerStore.Replace(state)));
+
+// ---- Spotify Connect endpoints ----
+
+// GET /api/spotify – receiver status and now playing.
+app.MapGet("/api/spotify", () => Results.Ok(new
+{
+    running = spotify.Running,
+    status = spotifyStore.Status,
+    nowPlaying = spotifyStore.NowPlaying,
+}));
+
+// POST /api/spotify/event – called by librespot's --onevent script.
+app.MapPost("/api/spotify/event", (Dictionary<string, string> fields) =>
+{
+    var eventName = fields.GetValueOrDefault("event", "");
+    spotifyStore.ApplyEvent(eventName, fields);
+    return Results.Ok(new { ok = true });
+});
 
 // ---- Linked zones (combined zones) endpoints ----
 

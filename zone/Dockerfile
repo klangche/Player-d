@@ -32,6 +32,18 @@ RUN git clone https://github.com/teodly/inferno /src \
 WORKDIR /src
 RUN cargo build --release -p alsa_pcm_inferno
 
+# librespot: Spotify Connect receiver, outputs raw PCM to a FIFO.
+FROM rust:1.92.0-bookworm AS librespot
+ARG LIBRESPOT_REF=v0.8.0
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates git build-essential pkg-config libasound2-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN git clone https://github.com/librespot-org/librespot /src \
+    && cd /src \
+    && git checkout "$LIBRESPOT_REF"
+WORKDIR /src
+RUN cargo build --release -p librespot
+
 # Statime: one PTPv1 slave per zone, clocked by the Dante network.
 FROM rust:1.92.0-bookworm AS statime
 ARG STATIME_REF=244f20a56c173b1881f2e5e83652bb8b8209b2ab
@@ -63,12 +75,14 @@ COPY zone/statime.toml /etc/statime/statime.toml
 COPY zone/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY --from=inferno /src/target/release/libasound_module_pcm_inferno.so /tmp/
 COPY --from=statime /src/target/release/statime /usr/local/bin/statime
+COPY --from=librespot /src/target/release/librespot /usr/local/bin/librespot
+COPY zone/spotify-event.sh /usr/local/bin/spotify-event.sh
 # Debian keeps ALSA plugins in the multiarch dir. libasound2 does not
 # create it, so make it first.
 RUN dir="/usr/lib/$(uname -m)-linux-gnu/alsa-lib" \
     && mkdir -p "$dir" \
     && mv /tmp/libasound_module_pcm_inferno.so "$dir/" \
-    && chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/statime
+    && chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/statime /usr/local/bin/spotify-event.sh
 
 WORKDIR /app
 COPY --from=zone /out ./
