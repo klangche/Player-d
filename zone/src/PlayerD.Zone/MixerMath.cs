@@ -2,8 +2,7 @@ namespace PlayerD.Zone;
 
 /// <summary>
 /// Mixer math. Every level is an attenuation in dB: 0 dB is full and
-/// -60 dB is silence. The applied gain of a source on a speaker is the
-/// sum of the source, speaker and master levels.
+/// -60 dB is silence. The zone max is a ceiling on the applied gain.
 /// </summary>
 public static class MixerMath
 {
@@ -30,10 +29,6 @@ public static class MixerMath
     /// <summary>The applied linear gain; a mute is silence.</summary>
     public static double Gain(int master, int source, int speaker, bool muted) =>
         muted ? 0 : Linear(GainDb(master, source, speaker));
-
-    /// <summary>The linear gain of one source, before the speaker trim.</summary>
-    public static double SourceGain(int source, bool muted) =>
-        muted ? 0 : Linear(source);
 
     /// <summary>The linear gain of one source, capped at the zone max.</summary>
     public static double SourceGain(int master, int source, bool muted) =>
