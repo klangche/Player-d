@@ -44,6 +44,37 @@ RUN git clone https://github.com/librespot-org/librespot /src \
 WORKDIR /src
 RUN cargo build --release -p librespot
 
+# shairport-sync: AirPlay 2 receiver, outputs raw PCM to a pipe.
+FROM debian:bookworm AS shairport
+ARG SHAIRPORT_REF=4.3.5
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates git build-essential autoconf automake libtool pkg-config \
+    libasound2-dev libavahi-client-dev libssl-dev libsoxr-dev libpopt-dev \
+    libconfig-dev avahi-daemon \
+    && rm -rf /var/lib/apt/lists/*
+RUN git clone https://github.com/mikebrady/shairport-sync /src \
+    && cd /src \
+    && git checkout "$SHAIRPORT_REF"
+WORKDIR /src
+RUN autoreconf -fi \
+    && ./configure --with-airplay-2 --with-pipe --with-stdout --with-avahi \
+        --with-ssl=openssl --with-soxr --sysconfdir=/etc \
+    && make -j$(nproc) \
+    && make install
+
+# nqptp: timing helper required by AirPlay 2.
+FROM debian:bookworm AS nqptp
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates git build-essential autoconf automake libtool pkg-config \
+    libavahi-client-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN git clone https://github.com/mikebrady/nqptp /src
+WORKDIR /src
+RUN autoreconf -fi \
+    && ./configure \
+    && make -j$(nproc) \
+    && make install
+
 # Statime: one PTPv1 slave per zone, clocked by the Dante network.
 FROM rust:1.92.0-bookworm AS statime
 ARG STATIME_REF=244f20a56c173b1881f2e5e83652bb8b8209b2ab
@@ -67,7 +98,8 @@ ENV PLAYERD_VERSION=$VERSION \
     PLAYERD_INPUTS=2 \
     PLAYERD_SPEAKERS=Main
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libasound2 ca-certificates curl \
+    libasound2 ca-certificates curl libavahi-client3 libssl3 libsoxr0 \
+    libpopt0 libconfig9 avahi-daemon \
     && rm -rf /var/lib/apt/lists/*
 
 COPY zone/alsa-inferno.conf /etc/asound.conf
@@ -76,13 +108,16 @@ COPY zone/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY --from=inferno /src/target/release/libasound_module_pcm_inferno.so /tmp/
 COPY --from=statime /src/target/release/statime /usr/local/bin/statime
 COPY --from=librespot /src/target/release/librespot /usr/local/bin/librespot
+COPY --from=shairport /usr/local/bin/shairport-sync /usr/local/bin/shairport-sync
+COPY --from=nqptp /usr/local/bin/nqptp /usr/local/bin/nqptp
 COPY zone/spotify-event.sh /usr/local/bin/spotify-event.sh
 # Debian keeps ALSA plugins in the multiarch dir. libasound2 does not
 # create it, so make it first.
 RUN dir="/usr/lib/$(uname -m)-linux-gnu/alsa-lib" \
     && mkdir -p "$dir" \
     && mv /tmp/libasound_module_pcm_inferno.so "$dir/" \
-    && chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/statime /usr/local/bin/spotify-event.sh
+    && chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/statime /usr/local/bin/spotify-event.sh \
+    && chmod +x /usr/local/bin/shairport-sync /usr/local/bin/nqptp
 
 WORKDIR /app
 COPY --from=zone /out ./
