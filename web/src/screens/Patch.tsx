@@ -14,6 +14,7 @@ export function Patch() {
   const [newIp, setNewIp] = useState("");
   const [newChannels, setNewChannels] = useState(2);
   const [deviceMsg, setDeviceMsg] = useState<string | null>(null);
+  const [mapMsg, setMapMsg] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
 
   const speakers = speakerChannelCount(store.patch);
@@ -26,9 +27,9 @@ export function Patch() {
     setError(null);
   }
 
-  function submit() {
+  async function submit() {
     if (!pick) return;
-    const reason = store.patchChannel({
+    const reason = await store.patchChannel({
       deviceId: pick.deviceId,
       channel: pick.channel,
       zoneSlug,
@@ -42,8 +43,8 @@ export function Patch() {
     setPick(null);
   }
 
-  function addDevice() {
-    const msg = store.addDevice(newName, newIp, newChannels);
+  async function addDevice() {
+    const msg = await store.addDevice(newName, newIp, newChannels);
     setDeviceMsg(msg || "Dante speaker added.");
     if (!msg) {
       setNewName("");
@@ -51,6 +52,21 @@ export function Patch() {
       setNewChannels(2);
       setShowAdd(false);
     }
+  }
+
+  async function removeDevice(deviceId: string) {
+    const msg = await store.removeDevice(deviceId);
+    if (msg) setDeviceMsg(msg);
+  }
+
+  async function move(rowId: string, target: string) {
+    const reason = await store.movePatch(rowId, target);
+    setMapMsg(reason ?? "Speaker moved.");
+  }
+
+  async function unmap(rowId: string) {
+    const reason = await store.removePatch(rowId);
+    setMapMsg(reason ?? "Speaker unmapped.");
   }
 
   return (
@@ -68,6 +84,9 @@ export function Patch() {
       </p>
       <p className="counts">
         Speaker channels <strong>{speakers}</strong>/{MAX_CHANNELS}
+        {store.danteLive === true ? " · saved in /config/dante.json" : null}
+        {store.danteLive === false ? ` · zone app not reachable (${store.danteError}). Changes stay in this browser.` : null}
+        {store.danteLive === null ? " · checking the zone app…" : null}
       </p>
 
       <div className="patch-layout">
@@ -105,7 +124,7 @@ export function Patch() {
                   <button
                     type="button"
                     className="button danger"
-                    onClick={() => store.removeDevice(device.id)}
+                    onClick={() => void removeDevice(device.id)}
                   >
                     Remove speaker
                   </button>
@@ -143,7 +162,7 @@ export function Patch() {
                 <button type="button" className="button" onClick={() => setShowAdd(false)}>
                   Cancel
                 </button>
-                <button type="button" className="button primary" onClick={addDevice} disabled={!newName.trim()}>
+                <button type="button" className="button primary" onClick={() => void addDevice()} disabled={!newName.trim()}>
                   Add speaker
                 </button>
               </div>
@@ -177,7 +196,7 @@ export function Patch() {
                         <select
                           aria-label={`Zone for ${row.label}`}
                           value={row.zoneSlug}
-                          onChange={(e) => store.movePatch(row.id, e.target.value)}
+                          onChange={(e) => void move(row.id, e.target.value)}
                         >
                           {store.zones.map((zone) => (
                             <option key={zone.slug} value={zone.slug}>
@@ -193,7 +212,7 @@ export function Patch() {
                           type="button"
                           className="icon-btn"
                           aria-label={`Remove ${row.label}`}
-                          onClick={() => store.removePatch(row.id)}
+                          onClick={() => void unmap(row.id)}
                         >
                           ×
                         </button>
@@ -205,10 +224,11 @@ export function Patch() {
             </table>
           </div>
           {store.patch.length === 0 ? <p className="hint">No speakers mapped yet. Tap a free Rx channel on a Dante speaker.</p> : null}
+          {mapMsg ? <p className="hint">{mapMsg}</p> : null}
           <p className="hint">
             Rules: one speaker per Rx channel, at most {MAX_CHANNELS} speaker channels. Change the zone in the table
-            to move a speaker.{" "}
-            <Bang reason="Sending subscriptions to real Dante devices needs the Dante controller (step 8). This manager changes the map in the app only." />
+            to move a speaker. The map is saved in /config/dante.json in the zone app.{" "}
+            <Bang reason="Sending subscriptions to real Dante devices needs the Dante controller (step 8). The map is saved in the app only." />
           </p>
           <NotYet reason="Writing subscriptions to real Dante devices is not built yet (step 8). The map above is app state only." className="button primary">
             Send to devices
@@ -249,7 +269,7 @@ export function Patch() {
               <button type="button" className="button" onClick={() => setPick(null)}>
                 Cancel
               </button>
-              <button type="button" className="button primary" onClick={submit}>
+              <button type="button" className="button primary" onClick={() => void submit()}>
                 Map speaker
               </button>
             </div>

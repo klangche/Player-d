@@ -1,8 +1,19 @@
-// Test-build store (#66): zones, Dante speakers and patch live in memory.
-// Every action here is local; nothing is sent to a Dante device yet.
-// Dante only: every Dante device is a speaker. No amps.
+// Store for the test build (#66). Zones and linking live in memory.
+// Dante speakers and the speaker → zone map load from the zone app
+// (/api/dante/*) and save to /config/dante.json. When the zone app is
+// not reachable, the mock seeds stay and changes stay in memory.
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  addDanteDevice,
+  fetchDanteDevices,
+  fetchDantePatch,
+  mapDanteSpeaker,
+  removeDanteDevice,
+  unmapDanteSpeaker,
+  type DanteDevice,
+  type DanteMap,
+} from "./api";
 import {
   canPatch,
   layoutChannels,
@@ -14,6 +25,7 @@ import {
   slugify,
   zonesInGroup,
   type Device,
+  type Layout,
   type PatchRequest,
   type PatchRow,
   type SourceKind,
@@ -29,6 +41,10 @@ export interface Store {
   groups: ZoneGroup[];
   devices: Device[];
   patch: PatchRow[];
+  /** true = reading and saving in the zone app. false = mock only. null = checking. */
+  danteLive: boolean | null;
+  /** Why the zone app is not reachable, when danteLive is false. */
+  danteError: string | null;
   zone(slug: string): Zone | undefined;
   group(slug: string): ZoneGroup | undefined;
   /** Real zones plus named groups ("All zones" first), for lists. */
@@ -44,11 +60,11 @@ export interface Store {
   setSource(slug: string, kind: SourceKind, change: Partial<Zone["sources"][number]>): void;
   setSpeaker(zoneSlug: string, speakerId: string, change: Partial<Speaker>): void;
   setSend(groupSlug: string, targetSlug: string, level: number): void;
-  patchChannel(request: PatchRequest): string | null;
-  movePatch(rowId: string, zoneSlug: string): string | null;
-  removePatch(rowId: string): void;
-  addDevice(name: string, ip: string, rxChannels: number): string;
-  removeDevice(deviceId: string): void;
+  patchChannel(request: PatchRequest): Promise<string | null>;
+  movePatch(rowId: string, zoneSlug: string): Promise<string | null>;
+  removePatch(rowId: string): Promise<string | null>;
+  addDevice(name: string, ip: string, rxChannels: number): Promise<string>;
+  removeDevice(deviceId: string): Promise<string | null>;
   linked(slug: string): Zone[];
   zonesIn(groupSlug: string): Zone[];
   reset(): void;
@@ -68,6 +84,57 @@ function clampLevel(level: number): number {
   return Math.max(0, Math.min(100, Math.round(level)));
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function deviceFromApi(device: DanteDevice): Device {
+  return {
+    id: device.id,
+    name: device.name,
+    ip: device.ip ?? "",
+    rate: device.rate || 48000,
+    reachable: device.reachable ?? true,
+    rxChannels: device.rxChannels || 2,
+  };
+}
+
+/** The zone app stores the zone name; the web UI uses the zone slug. */
+function rowFromApi(map: DanteMap, zones: Zone[]): PatchRow {
+  const name = map.zoneName ?? "";
+  const zone = zones.find((item) => item.name === name || item.slug === name);
+  return {
+    id: map.id,
+    deviceId: map.deviceId,
+    channel: map.channel,
+    zoneSlug: zone?.slug ?? (name ? slugify(name) : ""),
+    label: map.label || `Rx ${map.channel}`,
+    layout: (map.layout as Layout) || "mono-lr",
+  };
+}
+
+/** Rebuilds zone speakers from the map, and keeps the saved levels. */
+function syncSpeakers(zones: Zone[], devices: Device[], patch: PatchRow[]): Zone[] {
+  return zones.map((zone) => {
+    const speakers: Speaker[] = patch
+      .filter((row) => row.zoneSlug === zone.slug)
+      .map((row) => {
+        const old = zone.speakers.find((speaker) => speaker.patchId === row.id);
+        return {
+          id: old?.id ?? `sp-${row.id}`,
+          patchId: row.id,
+          label: row.label,
+          device: devices.find((item) => item.id === row.deviceId)?.name ?? row.deviceId,
+          layout: row.layout,
+          level: old?.level ?? 60,
+          muted: old?.muted ?? false,
+          signal: old?.signal ?? false,
+        };
+      });
+    return { ...zone, speakers };
+  });
+}
+
 let nextId = 100;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -75,16 +142,51 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [groups, setGroups] = useState<ZoneGroup[]>(seedGroups);
   const [devices, setDevices] = useState<Device[]>(seedDevices);
   const [patch, setPatch] = useState<PatchRow[]>(seedPatch);
+  const [danteLive, setDanteLive] = useState<boolean | null>(null);
+  const [danteError, setDanteError] = useState<string | null>(null);
+  const zonesRef = useRef(zones);
+  zonesRef.current = zones;
+
+  async function loadDante() {
+    try {
+      const [apiDevices, apiPatch] = await Promise.all([fetchDanteDevices(), fetchDantePatch()]);
+      const nextDevices = apiDevices.map(deviceFromApi);
+      const nextPatch = apiPatch.map((map) => rowFromApi(map, zonesRef.current));
+      setDevices(nextDevices);
+      setPatch(nextPatch);
+      setZones((current) => syncSpeakers(current, nextDevices, nextPatch));
+      setDanteLive(true);
+      setDanteError(null);
+    } catch (error) {
+      setDanteLive(false);
+      setDanteError(messageOf(error));
+    }
+  }
+
+  useEffect(() => {
+    void loadDante();
+    // Run once on load; loadDante reads the current zones through zonesRef.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const store = useMemo<Store>(() => {
     const findZone = (slug: string) => zones.find((zone) => zone.slug === slug);
     const findGroup = (slug: string) => groups.find((group) => group.slug === slug);
+
+    /** Apply a device + map change, and rebuild the speaker lists. */
+    const applyDante = (nextDevices: Device[], nextPatch: PatchRow[]) => {
+      setDevices(nextDevices);
+      setPatch(nextPatch);
+      setZones((current) => syncSpeakers(current, nextDevices, nextPatch));
+    };
 
     return {
       zones,
       groups,
       devices,
       patch,
+      danteLive,
+      danteError,
       zone: findZone,
       group: findGroup,
       allZones: () => [...groups, ...zones],
@@ -168,84 +270,98 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ),
         );
       },
-      patchChannel: (request) => {
+      patchChannel: async (request) => {
         const reason = canPatch(patch, request, zones.length);
         if (reason) {
           return reason;
         }
-        const id = `p-${nextId++}`;
-        setPatch((current) => [...current, { id, ...request }]);
-        const device = devices.find((item) => item.id === request.deviceId);
-        const speaker: Speaker = {
-          id: `sp-${id}`,
-          patchId: id,
-          label: request.label,
-          device: device?.name ?? request.deviceId,
-          layout: request.layout,
-          level: 60,
-          muted: false,
-          signal: false,
-        };
-        setZones((current) =>
-          current.map((zone) =>
-            zone.slug === request.zoneSlug ? { ...zone, speakers: [...zone.speakers, speaker] } : zone,
-          ),
-        );
+        if (danteLive) {
+          try {
+            const rows = await mapDanteSpeaker({
+              deviceId: request.deviceId,
+              channel: request.channel,
+              zoneName: request.zoneSlug,
+              label: request.label,
+              layout: request.layout,
+            });
+            applyDante(devices, rows.map((row) => rowFromApi(row, zones)));
+          } catch (error) {
+            return messageOf(error);
+          }
+          return null;
+        }
+        applyDante(devices, [...patch, { id: `p-${nextId++}`, ...request }]);
         return null;
       },
-      movePatch: (rowId, zoneSlug) => {
+      movePatch: async (rowId, zoneSlug) => {
         const row = patch.find((item) => item.id === rowId);
         if (!row || row.zoneSlug === zoneSlug) return null;
         if (!zones.some((zone) => zone.slug === zoneSlug)) return "Zone not found.";
-        setPatch((current) => current.map((item) => (item.id === rowId ? { ...item, zoneSlug } : item)));
-        setZones((current) =>
-          current.map((zone) => {
-            if (zone.slug === row.zoneSlug) {
-              return { ...zone, speakers: zone.speakers.filter((speaker) => speaker.patchId !== rowId) };
-            }
-            if (zone.slug === zoneSlug) {
-              const speaker = rowSpeaker(zones, row);
-              return speaker ? { ...zone, speakers: [...zone.speakers, speaker] } : zone;
-            }
-            return zone;
-          }),
-        );
+        if (danteLive) {
+          try {
+            const rows = await mapDanteSpeaker({
+              id: row.id,
+              deviceId: row.deviceId,
+              channel: row.channel,
+              zoneName: zoneSlug,
+              label: row.label,
+              layout: row.layout,
+            });
+            applyDante(devices, rows.map((item) => rowFromApi(item, zones)));
+          } catch (error) {
+            return messageOf(error);
+          }
+          return null;
+        }
+        applyDante(devices, patch.map((item) => (item.id === rowId ? { ...item, zoneSlug } : item)));
         return null;
       },
-      removePatch: (rowId) => {
-        setPatch((current) => current.filter((item) => item.id !== rowId));
-        setZones((current) =>
-          current.map((zone) => ({
-            ...zone,
-            speakers: zone.speakers.filter((speaker) => speaker.patchId !== rowId),
-          })),
-        );
+      removePatch: async (rowId) => {
+        if (danteLive) {
+          try {
+            await unmapDanteSpeaker(rowId);
+          } catch (error) {
+            return messageOf(error);
+          }
+        }
+        applyDante(devices, patch.filter((item) => item.id !== rowId));
+        return null;
       },
-      addDevice: (name, ip, rxChannels) => {
+      addDevice: async (name, ip, rxChannels) => {
         const clean = name.trim();
         if (!clean) return "Device name is required.";
+        if (danteLive) {
+          try {
+            const rows = await addDanteDevice({ name: clean, ip: ip.trim(), rxChannels: rxChannels || 2 });
+            applyDante(rows.map(deviceFromApi), patch);
+          } catch (error) {
+            return messageOf(error);
+          }
+          return "";
+        }
         if (devices.some((device) => device.name.toLowerCase() === clean.toLowerCase())) {
           return `A Dante speaker named ${clean} already exists.`;
         }
         const channels = Math.max(1, Math.min(256, rxChannels || 2));
-        setDevices((current) => [
-          ...current,
-          { id: `dante-${nextId++}`, name: clean, ip: ip.trim(), rate: 48000, reachable: true, rxChannels: channels },
-        ]);
+        applyDante(
+          [...devices, { id: `dante-${nextId++}`, name: clean, ip: ip.trim(), rate: 48000, reachable: true, rxChannels: channels }],
+          patch,
+        );
         return "";
       },
-      removeDevice: (deviceId) => {
-        const rows = patch.filter((row) => row.deviceId === deviceId);
-        setPatch((current) => current.filter((row) => row.deviceId !== deviceId));
-        setZones((current) =>
-          current.map((zone) => ({
-            ...zone,
-            speakers: zone.speakers.filter(
-              (speaker) => !rows.some((row) => row.id === speaker.patchId),
-            ),
-          })),
+      removeDevice: async (deviceId) => {
+        if (danteLive) {
+          try {
+            await removeDanteDevice(deviceId);
+          } catch (error) {
+            return messageOf(error);
+          }
+        }
+        applyDante(
+          devices.filter((device) => device.id !== deviceId),
+          patch.filter((row) => row.deviceId !== deviceId),
         );
-        setDevices((current) => current.filter((device) => device.id !== deviceId));
+        return null;
       },
       linked: (slug) => linkedZones(zones, slug),
       zonesIn: (groupSlug) => zonesInGroup(zones, groupSlug),
@@ -253,21 +369,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         nextId = 100;
         setZones(seedZones());
         setGroups(seedGroups());
-        setDevices(seedDevices());
-        setPatch(seedPatch());
+        if (danteLive) {
+          void loadDante();
+        } else {
+          setDevices(seedDevices());
+          setPatch(seedPatch());
+        }
       },
     };
-  }, [zones, groups, devices, patch]);
+  }, [zones, groups, devices, patch, danteLive, danteError]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
-}
-
-function rowSpeaker(zones: Zone[], row: PatchRow): Speaker | undefined {
-  for (const zone of zones) {
-    const speaker = zone.speakers.find((item) => item.patchId === row.id);
-    if (speaker) return speaker;
-  }
-  return undefined;
 }
 
 /** Which channels of a device are used. A stereo row uses two. */

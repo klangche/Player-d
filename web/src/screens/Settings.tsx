@@ -158,8 +158,11 @@ export function Settings() {
             </dd>
           </div>
           <div>
-            <dt>Dante speakers (mock)</dt>
-            <dd>{store.devices.length} devices · {store.patch.length} mapped</dd>
+            <dt>Dante speakers</dt>
+            <dd>
+              {store.devices.length} devices · {store.patch.length} mapped
+              {store.danteLive === true ? ", saved in /config/dante.json" : store.danteLive === false ? ", mock only" : ", checking…"}
+            </dd>
           </div>
           <div>
             <dt>Linked zones (mock)</dt>
