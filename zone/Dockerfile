@@ -50,7 +50,7 @@ RUN cargo build --release -p librespot
 FROM debian:bookworm AS shairport
 ARG SHAIRPORT_REF=4.3.5
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates git build-essential autoconf automake libtool pkg-config \
+    ca-certificates git build-essential autoconf automake libtool pkg-config xxd \
     libasound2-dev libavahi-client-dev libssl-dev libsoxr-dev libpopt-dev \
     libconfig-dev \
     && rm -rf /var/lib/apt/lists/*
