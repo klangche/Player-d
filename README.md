@@ -51,6 +51,7 @@ x-settings: &settings
   PLAYERD_HTTP_PORT: "8080"     # Web page port inside the container
   PLAYERD_HOSTNAME: player-d    # mDNS: <zone>.player-d.local
   PLAYERD_SAMPLE_RATE: "48000"  # 48000 or 96000
+  PLAYERD_INPUTS: "2"           # Dante input channels into the zone
   PLAYERD_LICENSE: ""           # optional; can also be imported in Settings
   PLAYERD_RESET_PASSWORD: "false"  # true: new admin password in the log on every start
   TZ: Etc/UTC
