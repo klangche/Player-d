@@ -3,6 +3,9 @@
 // (/api/dante/*) and save to /config/dante.json. Linked zones load from
 // /api/groups and save to /config/groups.json. When the zone app is not
 // reachable, the mock seeds stay and changes stay in memory.
+//
+// Volume: the zone master is the max in dB. A source or speaker level
+// stays at or below it.
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -39,6 +42,7 @@ import {
   type Zone,
   type ZoneGroup,
 } from "./mock";
+import { clampDb } from "./volume";
 
 export type AnyZone = Zone | ZoneGroup;
 
@@ -90,8 +94,14 @@ export function useStore(): Store {
   return store;
 }
 
-function clampLevel(level: number): number {
-  return Math.max(0, Math.min(100, Math.round(level)));
+/** Set a zone max and pull its sources and speakers down to it. */
+function limitToMaster(zone: Zone, master: number): Zone {
+  return {
+    ...zone,
+    master,
+    sources: zone.sources.map((source) => (source.level > master ? { ...source, level: master } : source)),
+    speakers: zone.speakers.map((speaker) => (speaker.level > master ? { ...speaker, level: master } : speaker)),
+  };
 }
 
 function messageOf(error: unknown): string {
@@ -249,6 +259,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const store = useMemo<Store>(() => {
+    const updateZone = (slug: string, change: Partial<Zone>) => {
+      setZones((current) =>
+        current.map((zone) => {
+          if (zone.slug !== slug) {
+            return zone;
+          }
+          if (change.master === undefined) {
+            return { ...zone, ...change };
+          }
+          const master = clampDb(change.master);
+          return limitToMaster({ ...zone, ...change, master }, master);
+        }),
+      );
+    };
+
     const findZone = (slug: string) => zones.find((zone) => zone.slug === slug);
     const findGroup = (slug: string) => groups.find((group) => group.slug === slug);
 
@@ -272,9 +297,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       group: findGroup,
       allZones: () => [...groups, ...zones],
       isGroup: (slug) => Boolean(findGroup(slug)),
-      setZone: (slug, change) => {
-        setZones((current) => current.map((zone) => (zone.slug === slug ? { ...zone, ...change } : zone)));
-      },
+      setZone: updateZone,
       setGroup: (slug, change) => {
         const next = groups.map((group) => (group.slug === slug ? { ...group, ...change } : group));
         setGroups(next);
@@ -306,10 +329,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           slug = `${slug}-${nextId++}`;
         }
         const sends: Record<string, number> = {};
-        for (const zoneSlug of zoneSlugs) sends[zoneSlug] = 70;
+        for (const zoneSlug of zoneSlugs) sends[zoneSlug] = -12;
         const nextGroups: ZoneGroup[] = [
           ...groups,
-          { slug, name: clean, master: 70, muted: false, active: "all", sources: [], playing: {}, sends },
+          { slug, name: clean, master: -12, muted: false, active: "all", sources: [], playing: {}, sends },
         ];
         const nextZones = zones.map((zone) => (zoneSlugs.includes(zone.slug) ? { ...zone, groupSlug: slug } : zone));
         setGroups(nextGroups);
@@ -336,25 +359,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       setSpeaker: (zoneSlug, speakerId, change) => {
         setZones((current) =>
-          current.map((zone) =>
-            zone.slug !== zoneSlug
-              ? zone
-              : {
-                  ...zone,
-                  speakers: zone.speakers.map((speaker) =>
-                    speaker.id === speakerId
-                      ? { ...speaker, ...change, level: change.level === undefined ? speaker.level : clampLevel(change.level) }
-                      : speaker,
-                  ),
-                },
-          ),
+          current.map((zone) => {
+            if (zone.slug !== zoneSlug) {
+              return zone;
+            }
+            const level = change.level === undefined ? undefined : Math.min(clampDb(change.level), zone.master);
+            return {
+              ...zone,
+              speakers: zone.speakers.map((speaker) =>
+                speaker.id === speakerId
+                  ? { ...speaker, ...change, ...(level === undefined ? {} : { level }) }
+                  : speaker,
+              ),
+            };
+          }),
         );
       },
       setSend: (groupSlug, targetSlug, level) => {
         const next = groups.map((group) =>
           group.slug !== groupSlug
             ? group
-            : { ...group, sends: { ...group.sends, [targetSlug]: clampLevel(level) } },
+            : { ...group, sends: { ...group.sends, [targetSlug]: clampDb(level) } },
         );
         setGroups(next);
         queueSaveGroups(next, zones);

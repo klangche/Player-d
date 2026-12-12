@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { LAYOUT_LABEL, SOURCE_LABEL, type SourceKind, type Zone } from "../mock";
 import { useStore, type AnyZone } from "../store";
+import { Spectrum } from "../Spectrum";
+import { MIN_DB } from "../volume";
 import { Art, Bang, Link, LevelSlider, NotYet, Toggle, useReport } from "../ui";
 
 const SOURCE_REASON: Partial<Record<SourceKind, string>> = {
@@ -125,7 +127,7 @@ export function ZoneView({ slug }: { slug: string }) {
 
   const now = item.playing[item.active];
   const playing = group
-    ? Object.values(group.sends).some((level) => level > 0)
+    ? Object.values(group.sends).some((level) => level > MIN_DB)
     : Boolean(now);
   const memberZones = group ? store.zonesIn(group.slug) : [];
   const linked = zone ? store.linked(zone.slug) : [];
@@ -146,7 +148,14 @@ export function ZoneView({ slug }: { slug: string }) {
       </header>
 
       <div className="now-playing">
-        <Art hue={now?.hue ?? 200} size="large" playing={playing} />
+        {now ? (
+          <div className="spectrum-wrap">
+            <Spectrum hue={now.hue} seed={`${now.title}${now.album}`} playing={!item.muted} />
+            <Bang reason="The spectrum is a mock drawing. It is not the real audio signal; real metering comes with playback (steps 3 and 5 to 7)." />
+          </div>
+        ) : (
+          <Art hue={200} size="large" />
+        )}
         <div>
           <h2>{now ? now.title : "Nothing playing"}</h2>
           <p>{now ? `${now.artist} · ${now.album}` : "Pick a source below."}</p>
@@ -170,9 +179,20 @@ export function ZoneView({ slug }: { slug: string }) {
       </div>
 
       <div className="master">
-        <LevelSlider label={`${item.name} master level`} value={item.master} muted={item.muted} onChange={setMaster} />
+        <LevelSlider
+          steppers
+          label={`${item.name} max level`}
+          value={item.master}
+          muted={item.muted}
+          onChange={setMaster}
+        />
         <Toggle label={`${item.name} mute`} checked={item.muted} onChange={setMuted} />
       </div>
+      <p className="hint">
+        {group
+          ? "This is the linked zone max. Each zone in it still has its own max."
+          : "Max limits every source and speaker in this zone."}
+      </p>
 
       <h2 className="section-title">Source</h2>
       <SourceChips
@@ -187,7 +207,7 @@ export function ZoneView({ slug }: { slug: string }) {
           <h2 className="section-title">Mixer — level per zone</h2>
           <div className="rows">
             {memberZones.map((target) => {
-              const level = group.sends[target.slug] ?? 0;
+              const level = group.sends[target.slug] ?? MIN_DB;
               return (
                 <div className="row" key={target.slug}>
                   <span className="row-name">{target.name}</span>
@@ -200,7 +220,12 @@ export function ZoneView({ slug }: { slug: string }) {
               );
             })}
           </div>
-          <p className="hint">Rename linked zone:</p>
+          <p className="hint">Each zone in the linked zone has its own level here.</p>
+
+          <h2 className="section-title">Speakers</h2>
+          <p className="hint">The linked zone sends to the speakers of its zones.</p>
+
+          <h2 className="section-title">Linked zone name</h2>
           <div className="link-row">
             <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={item.name} aria-label="New linked zone name" />
             <button

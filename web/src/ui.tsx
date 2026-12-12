@@ -8,8 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-
-import { dbLabel } from "./mock";
+import { formatDb, MIN_DB, stepDb } from "./volume";
 
 export function usePath(): string {
   const [path, setPath] = useState(window.location.pathname);
@@ -153,43 +152,74 @@ export function LevelSlider({
   label,
   muted = false,
   compact = false,
+  steppers = false,
 }: {
   value: number;
   onChange: (value: number) => void;
   label: string;
   muted?: boolean;
   compact?: boolean;
+  steppers?: boolean;
 }) {
-  const step = (delta: number) => onChange(Math.max(0, Math.min(100, value + delta)));
+  const db = muted ? `${formatDb(value)}, muted` : formatDb(value);
+  const step = (delta: number) => onChange(stepDb(value, delta));
   return (
     <div className={`level ${compact ? "level-compact" : ""} ${muted ? "is-muted" : ""}`.trim()}>
-      <button type="button" className="level-step" aria-label={`${label}: minus`} onClick={() => step(-2)}>
-        −
-      </button>
+      {steppers ? (
+        <button
+          type="button"
+          className="level-step"
+          aria-label={`${label}: 1 dB quieter`}
+          title="1 dB quieter"
+          onClick={() => step(-1)}
+          disabled={value <= MIN_DB}
+        >
+          −
+        </button>
+      ) : null}
       <input
         type="range"
-        min={0}
-        max={100}
+        min={MIN_DB}
+        max={0}
+        step={1}
         value={value}
-        aria-label={label}
+        aria-label={`${label} (${db})`}
+        aria-valuetext={db}
         onChange={(event) => onChange(Number(event.target.value))}
       />
-      <button type="button" className="level-step" aria-label={`${label}: plus`} onClick={() => step(2)}>
-        +
-      </button>
-      <span className="level-value">{dbLabel(value, muted)}</span>
+      <span className="level-value">{muted ? "Mute" : formatDb(value)}</span>
+      {steppers ? (
+        <button
+          type="button"
+          className="level-step"
+          aria-label={`${label}: 1 dB louder`}
+          title="1 dB louder"
+          onClick={() => step(1)}
+          disabled={value >= 0}
+        >
+          +
+        </button>
+      ) : null}
     </div>
   );
 }
 
-export function Art({ hue, size = "small", playing = false }: { hue: number; size?: "small" | "large"; playing?: boolean }) {
+export function Art({
+  hue,
+  size = "small",
+  children,
+}: {
+  hue: number;
+  size?: "small" | "large";
+  children?: ReactNode;
+}) {
   return (
     <div
-      className={`art art-${size} ${playing ? "is-playing" : ""}`.trim()}
+      className={`art art-${size}`.trim()}
       style={{ background: `linear-gradient(135deg, hsl(${hue} 55% 62%), hsl(${(hue + 60) % 360} 50% 40%))` }}
       aria-hidden
     >
-      {playing ? <span className="spectrogram" aria-hidden /> : null}
+      {children}
     </div>
   );
 }

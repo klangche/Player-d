@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { LAYOUT_LABEL, SOURCE_LABEL, type ZoneGroup } from "../mock";
+import { Spectrum } from "../Spectrum";
+import { MIN_DB } from "../volume";
 import { useStore, type AnyZone } from "../store";
 import { Art, Link, LevelSlider, Toggle } from "../ui";
 
@@ -42,7 +44,7 @@ export function Zones() {
           const group = isGroup(item);
           const now = item.playing[item.active];
           const playing = group
-            ? Object.values(item.sends).some((level) => level > 0)
+            ? Object.values(item.sends).some((level) => level > MIN_DB)
             : Boolean(now);
           const zones = group ? store.zonesIn(item.slug) : [];
           const linkedName = !group && item.groupSlug
@@ -51,7 +53,16 @@ export function Zones() {
           return (
             <article className={`card zone-card ${item.muted ? "is-muted" : ""}`.trim()} key={item.slug}>
               <Link to={`/z/${item.slug}`} className="zone-card-main">
-                <Art hue={group ? 205 : now?.hue ?? 200} playing={playing} />
+                <Art hue={group ? 205 : now?.hue ?? 200}>
+                  {!group && now ? (
+                    <Spectrum
+                      compact
+                      hue={now.hue}
+                      seed={`${now.title}${now.album}`}
+                      playing={!item.muted}
+                    />
+                  ) : null}
+                </Art>
                 <div className="zone-card-text">
                   <h2>{item.name}</h2>
                   <p>
@@ -71,7 +82,8 @@ export function Zones() {
               <div className="zone-card-controls">
                 <LevelSlider
                   compact
-                  label={`${item.name} volume`}
+                  steppers
+                  label={`${item.name} max volume`}
                   value={item.master}
                   muted={item.muted}
                   onChange={(level) =>
@@ -146,7 +158,8 @@ export function Zones() {
       </section>
 
       <p className="hint">
-        Speaker layouts: {Object.values(LAYOUT_LABEL).join(", ")}. Levels are in dB. Mock values in this test build.
+        Max is the zone volume in dB. 0 dB is full and -∞ is the lowest. A linked zone has its own max and a
+        level per zone. Speaker layouts: {Object.values(LAYOUT_LABEL).join(", ")}.
       </p>
     </section>
   );

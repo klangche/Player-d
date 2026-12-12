@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { LAYOUT_LABEL, MAX_CHANNELS, speakerChannelCount, type Layout } from "../mock";
 import { useStore, usedChannels } from "../store";
-import { Bang, NotYet } from "../ui";
+import { Bang, Link, NotYet } from "../ui";
 
 export function Patch() {
   const store = useStore();

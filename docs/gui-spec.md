@@ -127,22 +127,27 @@ its slug and asks first.
 - **Transport**: prev/play/next. Shown only when the active source
   supports it (Spotify and AirPlay remote control); otherwise hidden,
   never disabled without a reason.
-- **Master**: zone volume 0-100, plus mute.
+- **Master**: the zone max in dB (section 4 levels), plus mute. The max
+  limits every source and speaker in the zone. The zone card, the zone
+  view and the "All zones" view show the same value.
 - **Source chips**: show which sources are live. Spotify, AirPlay and
   Tidal become active when an app plays to the zone; Dante inputs and
   "All zones" are toggled here.
-- **Mixer**: one row per active source: level 0-100 and mute. Collapsed
+- **Mixer**: one row per active source: level in dB and mute. Collapsed
   on mobile, open on desktop.
 - **Speakers**: one row per speaker: name (user label + device), level
-  0-100 (the trim per speaker model), mute, and a signal dot. A speaker
+  in dB (the trim per speaker model), mute, and a signal dot. A speaker
   is stereo or mono as patched in Setup; a mono speaker shows L, R or
   L+R.
 - "All zones" view: the same layout. Its speakers list is replaced by
-  "Sends to": one row per zone with that zone's level for the "All
-  zones" source.
-- Levels: integers 0-100; 100 = 0 dB, 1 = -60 dB, linear in dB from
-  1 to 100, 0 = silence. Sliders send updates debounced at about 80 ms; the server
-  echo wins.
+  one max level per zone. That slider is the zone max: the zone card,
+  the zone view and this row share it. The "All zones" max sets every
+  zone max at once; a zone change moves the group max to the loudest
+  zone.
+- Levels: whole dB from 0 dB (full) down to -60 dB; -60 dB is shown as
+  -∞ and is silence. The GUI shows dB only, never a percentage. The
+  zone max caps source and speaker levels. Sliders send updates
+  debounced at about 80 ms; the server echo wins.
 
 ## 5. Setup: Dante controller
 

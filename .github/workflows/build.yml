@@ -28,8 +28,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - run: dotnet restore zone/PlayerD.Zone/PlayerD.Zone.csproj --locked-mode
-      - run: dotnet test zone/PlayerD.Zone.Tests/PlayerD.Zone.Tests.csproj --no-restore --nologo -v q
+      - run: dotnet restore zone/src/PlayerD.Zone/PlayerD.Zone.csproj --locked-mode
+      - run: dotnet test zone/tests/PlayerD.Zone.Tests/PlayerD.Zone.Tests.csproj --no-restore --nologo -v q
       - uses: actions/setup-node@v4
         with:
           node-version: 22
