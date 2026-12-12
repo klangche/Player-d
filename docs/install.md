@@ -97,6 +97,7 @@ the same values.
 | `PLAYERD_HOSTNAME`       | `player-d` | mDNS name: `<zone>.<PLAYERD_HOSTNAME>.local` |
 | `PLAYERD_DANTE_NIC`      | `eth0`     | Interface on the Dante network               |
 | `PLAYERD_SAMPLE_RATE`    | `"48000"`  | `"48000"` or `"96000"`                       |
+| `PLAYERD_INPUTS`         | `"2"`      | Dante input channels into each zone (1 to 256) |
 | `PLAYERD_LICENSE`        | `""`       | Optional license key text                    |
 | `PLAYERD_RESET_PASSWORD` | `"false"`  | `"true"` prints a new admin password on start |
 | `TZ`                     | `Etc/UTC`  | Time zone for logs                           |
