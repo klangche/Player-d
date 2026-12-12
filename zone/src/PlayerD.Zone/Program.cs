@@ -24,9 +24,40 @@ var danteStore = new DanteStore(danteFile);
 var groupsFile = builder.Configuration["PLAYERD_GROUPS_FILE"] ?? "/config/groups.json";
 var groupStore = new GroupStore(groupsFile);
 
+// Mixer levels on the named volume /config/mixer.json.
+var mixerFile = builder.Configuration["PLAYERD_MIXER_FILE"] ?? "/config/mixer.json";
+var mixerStore = new MixerStore(mixerFile);
+
+// Spotify Connect receiver state (now playing from librespot).
+var spotifyStore = new SpotifyStore();
+
+// Dante stream sizes. Inputs are the sources into the zone; the speaker
+// outputs come from the zone channel count.
+var inputs = int.TryParse(builder.Configuration["PLAYERD_INPUTS"], out var parsedInputs)
+    && parsedInputs is >= 1 and <= 256
+    ? parsedInputs
+    : 2;
+var sampleRate = int.TryParse(builder.Configuration["PLAYERD_SAMPLE_RATE"], out var parsedRate)
+    && parsedRate is 44100 or 48000 or 96000
+    ? parsedRate
+    : 48000;
+
 builder.WebHost.UseUrls($"http://+:{(zoneStore.Current.Port)}");
 
 var app = builder.Build();
+
+// One Dante device: inputs (RX) and one output per speaker channel (TX).
+Func<MixerLayout> currentLayout = () =>
+    MixerLayout.From(zoneStore.Current, danteStore.Current.Patch, inputs, sampleRate);
+
+// Spotify Connect receiver: librespot writes PCM to a FIFO.
+var spotifyFifo = builder.Configuration["PLAYERD_SPOTIFY_FIFO"] ?? "/tmp/spotify.fifo";
+var spotify = new SpotifyAudio(spotifyFifo, sampleRate, zoneStore.Current.Name, app.Logger);
+
+var mixer = new MixerEngine(mixerStore, currentLayout, app.Logger, spotify);
+mixer.Start();
+spotify.Start();
+app.Lifetime.ApplicationStopping.Register(() => { spotify.Stop(); mixer.Stop(); });
 
 var version = app.Configuration["PLAYERD_VERSION"] ?? "dev";
 
@@ -53,6 +84,8 @@ app.MapPut("/api/zone", (ZoneEdit update) =>
         if (speakers.Count == 0) return Results.BadRequest(new { error = "At least one speaker is required." });
         var next = new ZoneSettings(update.Name, update.DanteName, update.Channels, speakers, zoneStore.Current.Port);
         zoneStore.Update(next);
+        // The Dante name or channel count changed: reopen the audio device.
+        mixer.Restart();
         return Results.Ok(next);
     }
     // Delete is only allowed in the edit form path: the user must type
@@ -77,14 +110,18 @@ app.MapGet("/api/dante/devices", () => Results.Ok(danteStore.Current.Devices));
 app.MapPost("/api/dante/devices", (DanteDevice device) =>
 {
     var err = danteStore.AddDevice(device);
-    return err != null ? Results.BadRequest(new { error = err }) : Results.Ok(danteStore.Current.Devices);
+    if (err != null) return Results.BadRequest(new { error = err });
+    mixer.Restart();
+    return Results.Ok(danteStore.Current.Devices);
 });
 
 // DELETE /api/dante/devices/{id} – remove a Dante speaker
 app.MapDelete("/api/dante/devices/{id}", (string id) =>
 {
     var ok = danteStore.RemoveDevice(id);
-    return ok ? Results.Ok(new { removed = true }) : Results.BadRequest(new { error = "Device not found." });
+    if (!ok) return Results.BadRequest(new { error = "Device not found." });
+    mixer.Restart();
+    return Results.Ok(new { removed = true });
 });
 
 // GET /api/dante/patch – current speaker → zone map
@@ -94,14 +131,49 @@ app.MapGet("/api/dante/patch", () => Results.Ok(danteStore.Current.Patch));
 app.MapPost("/api/dante/patch", (DanteMap map) =>
 {
     var err = danteStore.MapSpeaker(map);
-    return err != null ? Results.BadRequest(new { error = err }) : Results.Ok(danteStore.Current.Patch);
+    if (err != null) return Results.BadRequest(new { error = err });
+    mixer.Restart();
+    return Results.Ok(danteStore.Current.Patch);
 });
 
 // DELETE /api/dante/patch/{id} – unmapping a speaker
 app.MapDelete("/api/dante/patch/{id}", (string id) =>
 {
     var ok = danteStore.UnmapSpeaker(id);
-    return ok ? Results.Ok(new { unmapped = true }) : Results.BadRequest(new { error = "Map entry not found." });
+    if (!ok) return Results.BadRequest(new { error = "Map entry not found." });
+    mixer.Restart();
+    return Results.Ok(new { unmapped = true });
+});
+
+// ---- Mixer endpoints ----
+
+// GET /api/mixer – levels, speaker slots and the audio status.
+app.MapGet("/api/mixer", () => Results.Ok(new
+{
+    state = mixerStore.Current,
+    layout = currentLayout(),
+    audio = new { running = mixer.Running, error = mixer.Error },
+}));
+
+// PUT /api/mixer – replace the levels; the audio path reads them next block.
+app.MapPut("/api/mixer", (MixerState state) => Results.Ok(mixerStore.Replace(state)));
+
+// ---- Spotify Connect endpoints ----
+
+// GET /api/spotify – receiver status and now playing.
+app.MapGet("/api/spotify", () => Results.Ok(new
+{
+    running = spotify.Running,
+    status = spotifyStore.Status,
+    nowPlaying = spotifyStore.NowPlaying,
+}));
+
+// POST /api/spotify/event – called by librespot's --onevent script.
+app.MapPost("/api/spotify/event", (Dictionary<string, string> fields) =>
+{
+    var eventName = fields.GetValueOrDefault("event", "");
+    spotifyStore.ApplyEvent(eventName, fields);
+    return Results.Ok(new { ok = true });
 });
 
 // ---- Linked zones (combined zones) endpoints ----
