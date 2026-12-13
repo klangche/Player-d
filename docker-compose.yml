@@ -38,7 +38,7 @@ x-slot: &slot
       max-file: "3"
 
 # Image tag: `latest` follows the newest release. To pin a version or
-# run the beta, change `:latest` on the slot images (e.g. `:0.2.0`, `:dev`).
+# run the beta, change `:latest` on the slot images (e.g. `:0.3.0`, `:dev`).
 services:
   zone-1:
     <<: *slot

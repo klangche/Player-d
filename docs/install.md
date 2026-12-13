@@ -144,7 +144,7 @@ Keep numbers and `true`/`false` in quotes.
 Two more settings are elsewhere in the file:
 
 - Image tag: `:latest` on each slot `image:` line. Change all
-  of them to pin a version (for example `:0.2.0`) or to `:dev` for the
+  of them to pin a version (for example `:0.3.0`) or to `:dev` for the
   newest beta build from the `dev` branch.
 - Data location: `zone-1-data:/config` uses a named volume. For a host
   folder, replace it with an absolute path, for example
