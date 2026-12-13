@@ -141,6 +141,9 @@ by the release workflow on `main`, beta builds as `dev` and
 `<version>-beta.<n>` on every merge into `dev`. Until the first release,
 change `:latest` to `:dev` on the zone images.
 
+No Docker? Install one zone on a Debian/Ubuntu VM or LXC container:
+[docs/install-vm.md](docs/install-vm.md).
+
 ## Usage
 
 1. Open the Dante controller and patch speakers into zones.
@@ -151,6 +154,7 @@ change `:latest` to `:dev` on the zone images.
 ## Platforms
 
 - Docker on Linux (host networking is required for Dante, PTP and mDNS)
+- One zone per Linux VM or LXC container (non-Docker install): [docs/install-vm.md](docs/install-vm.md)
 
 ## Development
 

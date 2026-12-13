@@ -1,0 +1,45 @@
+#!/bin/sh
+# Start one Player-d zone on a VM or LXC container.
+# The systemd unit runs this file. It also works by hand.
+set -eu
+
+prefix="${PLAYERD_PREFIX:-/opt/player-d}"
+config_dir="${PLAYERD_CONFIG_DIR:-/config}"
+
+export PLAYERD_HTTP_PORT="${PLAYERD_HTTP_PORT:-8080}"
+export INFERNO_NAME="${PLAYERD_DANTE_NAME:-pd-zone}"
+export INFERNO_BIND_IP="${PLAYERD_DANTE_NIC:-eth0}"
+export INFERNO_RX_CHANNELS="${PLAYERD_INPUTS:-2}"
+export INFERNO_TX_CHANNELS="${PLAYERD_CHANNELS:-2}"
+export INFERNO_SAMPLE_RATE="${PLAYERD_SAMPLE_RATE:-48000}"
+export INFERNO_RX_LATENCY_NS="${PLAYERD_RX_LATENCY_NS:-10000000}"
+export PLAYERD_ZONE_FILE="${PLAYERD_ZONE_FILE:-$config_dir/zone.json}"
+export PLAYERD_DANTE_FILE="${PLAYERD_DANTE_FILE:-$config_dir/dante.json}"
+export PLAYERD_GROUPS_FILE="${PLAYERD_GROUPS_FILE:-$config_dir/groups.json}"
+export PLAYERD_MIXER_FILE="${PLAYERD_MIXER_FILE:-$config_dir/mixer.json}"
+
+mkdir -p /tmp "$config_dir"
+for fifo in /tmp/spotify.fifo /tmp/airplay.fifo; do
+    if [ ! -p "$fifo" ]; then
+        mkfifo "$fifo" 2>/dev/null || true
+    fi
+done
+
+# nqptp is the AirPlay 2 timing helper. It is optional.
+if command -v nqptp >/dev/null 2>&1; then
+    nqptp &
+fi
+
+# Statime is the PTPv1 slave. It exports the media clock for Inferno.
+if command -v statime >/dev/null 2>&1; then
+    statime -c /etc/player-d/statime.toml &
+fi
+
+# Start the app even if the PTP clock is late.
+i=0
+while [ ! -S /tmp/ptp-usrvclock ] && [ "$i" -lt 50 ]; do
+    i=$((i + 1))
+    sleep 0.1
+done
+
+exec dotnet "$prefix/app/PlayerD.Zone.dll"

@@ -3,6 +3,9 @@
 Player-d is a Docker stack. There are two supported ways to install it,
 both from the same file, [`docker-compose.yml`](../docker-compose.yml):
 
+For a Debian/Ubuntu VM or LXC container without Docker, see
+[install-vm.md](install-vm.md).
+
 1. Portainer stack (main way)
 2. Docker Compose
 
