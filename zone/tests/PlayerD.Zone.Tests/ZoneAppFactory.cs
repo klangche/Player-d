@@ -1,0 +1,36 @@
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace PlayerD.Zone.Tests;
+
+/// <summary>
+/// The zone app for tests. It sets a known first-run password and keeps
+/// the auth file out of /config, so each test class starts clean.
+/// </summary>
+public class ZoneAppFactory : WebApplicationFactory<Program>
+{
+    public const string Password = "test-password-1";
+
+    private readonly string _authFile =
+        Path.Combine(Path.GetTempPath(), $"pd-auth-{Guid.NewGuid():N}.json");
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseSetting("PLAYERD_ADMIN_PASSWORD", Password);
+        builder.UseSetting("PLAYERD_AUTH_FILE", _authFile);
+    }
+
+    /// <summary>A client with an admin session, as after a sign-in.</summary>
+    public HttpClient CreateSignedInClient()
+    {
+        var login = CreateClient().PostAsJsonAsync("/api/auth/login", new { password = Password })
+            .GetAwaiter().GetResult();
+        login.EnsureSuccessStatusCode();
+        var cookie = login.Headers.GetValues("Set-Cookie").First().Split(';')[0];
+
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Add("Cookie", cookie);
+        return client;
+    }
+}

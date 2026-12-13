@@ -5,8 +5,8 @@ using Xunit;
 
 namespace PlayerD.Zone.Tests;
 
-public class HealthTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public class HealthTests(ZoneAppFactory factory)
+    : IClassFixture<ZoneAppFactory>
 {
     private record Health(string Status, string Version);
     private record Zone(string Name, string DanteName, int Channels, string[] Speakers, int Port);
@@ -14,7 +14,7 @@ public class HealthTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Health_returns_ok()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateSignedInClient();
 
         var response = await client.GetAsync("/api/health");
 
@@ -26,7 +26,7 @@ public class HealthTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Zone_returns_the_yaml_settings()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateSignedInClient();
 
         var response = await client.GetAsync("/api/zone");
 
@@ -41,7 +41,7 @@ public class HealthTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Zone_can_be_edited_in_the_app()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateSignedInClient();
 
         // Update the zone settings in the app (PUT /api/zone).
         var update = new { name = "Kitchen", danteName = "pd-kitchen", channels = 8, speakers = new[] { "Ceiling L", "Ceiling R" } };

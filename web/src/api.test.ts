@@ -1,5 +1,56 @@
 import { describe, expect, it } from "vitest";
-import { fetchDantePatch, fetchHealth, fetchZoneGroups, mapDanteSpeaker, saveZoneGroups } from "./api";
+import {
+  changePassword,
+  fetchAuthStatus,
+  fetchDantePatch,
+  fetchHealth,
+  fetchZoneGroups,
+  mapDanteSpeaker,
+  saveZoneGroups,
+  signIn,
+} from "./api";
+
+describe("login API", () => {
+  it("reads the session status", async () => {
+    const fetcher = async () =>
+      new Response(JSON.stringify({ required: true, signedIn: true, mustChange: false }), { status: 200 });
+    await expect(fetchAuthStatus(fetcher as typeof fetch)).resolves.toEqual({
+      required: true,
+      signedIn: true,
+      mustChange: false,
+    });
+  });
+
+  it("treats a page that is not the zone app as unreachable", async () => {
+    const fetcher = async () => new Response("<!doctype html>", { status: 200 });
+    await expect(fetchAuthStatus(fetcher as typeof fetch)).rejects.toThrow();
+  });
+
+  it("posts the password and returns the change flag", async () => {
+    let body: unknown;
+    const fetcher = async (_url: RequestInfo | URL, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({ mustChange: true }), { status: 200 });
+    };
+    await expect(signIn("first-run", fetcher as typeof fetch)).resolves.toEqual({ mustChange: true });
+    expect(body).toEqual({ password: "first-run" });
+  });
+
+  it("shows the zone app error on a wrong password", async () => {
+    const fetcher = async () => new Response(JSON.stringify({ error: "Wrong password." }), { status: 401 });
+    await expect(signIn("nope", fetcher as typeof fetch)).rejects.toThrow("Wrong password.");
+  });
+
+  it("posts both passwords on a change", async () => {
+    let body: unknown;
+    const fetcher = async (_url: RequestInfo | URL, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({ changed: true }), { status: 200 });
+    };
+    await changePassword("old-password", "new-password-1", fetcher as typeof fetch);
+    expect(body).toEqual({ currentPassword: "old-password", newPassword: "new-password-1" });
+  });
+});
 
 describe("fetchHealth", () => {
   it("returns the parsed health body", async () => {

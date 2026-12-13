@@ -17,6 +17,7 @@ export PLAYERD_ZONE_FILE="${PLAYERD_ZONE_FILE:-$config_dir/zone.json}"
 export PLAYERD_DANTE_FILE="${PLAYERD_DANTE_FILE:-$config_dir/dante.json}"
 export PLAYERD_GROUPS_FILE="${PLAYERD_GROUPS_FILE:-$config_dir/groups.json}"
 export PLAYERD_MIXER_FILE="${PLAYERD_MIXER_FILE:-$config_dir/mixer.json}"
+export PLAYERD_AUTH_FILE="${PLAYERD_AUTH_FILE:-$config_dir/auth.json}"
 
 mkdir -p /tmp "$config_dir"
 for fifo in /tmp/spotify.fifo /tmp/airplay.fifo; do

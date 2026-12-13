@@ -62,11 +62,18 @@ sudo PLAYERD_COMPONENTS=app PLAYERD_NO_SYSTEMD=1 sh install/install-zone.sh
 sudo /usr/local/bin/player-d-zone-start
 ```
 
-Open `http://<host>:8080`. Check the API:
+Open `http://<host>:8080`. The first start prints the admin password in
+the log (`journalctl -u player-d-zone`, or the terminal when you start
+it by hand). Sign in with it and set your own password.
+
+Check the API. Health needs no login; other calls need a session:
 
 ```sh
 curl -s http://127.0.0.1:8080/api/health
-curl -s http://127.0.0.1:8080/api/airplay
+curl -s -c /tmp/pd.jar -H 'Content-Type: application/json' \
+     -d '{"password":"<first-run password>"}' \
+     http://127.0.0.1:8080/api/auth/login
+curl -s -b /tmp/pd.jar http://127.0.0.1:8080/api/airplay
 ```
 
 ## Full install

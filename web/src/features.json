@@ -18,18 +18,18 @@
   {
     "name": "Zone structure editing",
     "state": "works",
-    "note": "Name, Dante name, channels and speakers are saved in the zone app. YAML seeds the first start."
+    "note": "Name, Dante name, channels and speakers are saved in /config/zone.json. The slot YAML holds the Dante name and IP; the GUI holds the rest."
   },
   {
     "name": "Zone groups (linked zones)",
     "state": "works",
     "note": "Any zones can link into a named combined zone. Saved in /config/groups.json in the zone app."
   },
-  { "name": "Real health and version", "state": "works", "note": "Read from zone at /api/health." },
+  { "name": "Real health and version", "state": "works", "note": "Read from zone at /api/health. Health needs no login, so a monitor can check it." },
   {
     "name": "Login and first-run password",
-    "state": "missing",
-    "note": "Step 4 (zone) and step 11 (main)."
+    "state": "works",
+    "note": "The first start makes a password and writes it once in the log. The hash and the sessions are in /config/auth.json. Every /api call needs a session."
   },
   {
     "name": "Dante discovery and pairing",
