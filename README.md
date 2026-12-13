@@ -58,8 +58,10 @@ The data is the test build's mock data.
 - "All zones": a built-in zone that plays to every zone at once
 - Per zone: a Spotify Connect device, an AirPlay target and a Tidal
   Connect target, named after the zone
-- Own web address per zone: `<zone>.player-d.local:<port>` (mDNS), or
-  `<host>:<port>/z/<zone>`
+- Own web address per zone: each zone slot answers on its own IP and
+  port, and a zone is also at `<host>:<port>/z/<zone>`. A combined
+  (linked) zone has its own address, `<host>:<port>/g/<slug>`. mDNS
+  names (`<zone>.player-d.local`) come with the main app.
 - Login: every installation generates a unique password, printed once in
   the log, which must be changed at the first login
 - Lifetime license per company, verified offline, unlimited use
