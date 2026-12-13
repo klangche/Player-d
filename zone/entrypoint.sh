@@ -17,6 +17,16 @@ if [ ! -p /tmp/spotify.fifo ]; then
     mkfifo /tmp/spotify.fifo 2>/dev/null || true
 fi
 
+# AirPlay: a named pipe shairport-sync writes raw PCM to.
+if [ ! -p /tmp/airplay.fifo ]; then
+    mkfifo /tmp/airplay.fifo 2>/dev/null || true
+fi
+
+# nqptp: timing helper required by AirPlay 2. Start it in the background.
+if command -v nqptp >/dev/null 2>&1; then
+    nqptp &
+fi
+
 # PTPv1 slave; exports the media clock on /tmp/ptp-usrvclock (Inferno's
 # default). Start the app even if PTP is late.
 statime -c /etc/statime/statime.toml &

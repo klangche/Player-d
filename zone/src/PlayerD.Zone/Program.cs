@@ -31,6 +31,9 @@ var mixerStore = new MixerStore(mixerFile);
 // Spotify Connect receiver state (now playing from librespot).
 var spotifyStore = new SpotifyStore();
 
+// AirPlay receiver state.
+var airplayStore = new AirplayStore();
+
 // Dante stream sizes. Inputs are the sources into the zone; the speaker
 // outputs come from the zone channel count.
 var inputs = int.TryParse(builder.Configuration["PLAYERD_INPUTS"], out var parsedInputs)
@@ -54,10 +57,15 @@ Func<MixerLayout> currentLayout = () =>
 var spotifyFifo = builder.Configuration["PLAYERD_SPOTIFY_FIFO"] ?? "/tmp/spotify.fifo";
 var spotify = new SpotifyAudio(spotifyFifo, sampleRate, zoneStore.Current.Name, app.Logger);
 
-var mixer = new MixerEngine(mixerStore, currentLayout, app.Logger, spotify);
+// AirPlay receiver: shairport-sync writes PCM to a FIFO.
+var airplayFifo = builder.Configuration["PLAYERD_AIRPLAY_FIFO"] ?? "/tmp/airplay.fifo";
+var airplay = new AirplayAudio(airplayFifo, sampleRate, zoneStore.Current.Name, app.Logger);
+
+var mixer = new MixerEngine(mixerStore, currentLayout, app.Logger, spotify, airplay);
 mixer.Start();
 spotify.Start();
-app.Lifetime.ApplicationStopping.Register(() => { spotify.Stop(); mixer.Stop(); });
+airplay.Start();
+app.Lifetime.ApplicationStopping.Register(() => { airplay.Stop(); spotify.Stop(); mixer.Stop(); });
 
 var version = app.Configuration["PLAYERD_VERSION"] ?? "dev";
 
@@ -174,6 +182,20 @@ app.MapPost("/api/spotify/event", (Dictionary<string, string> fields) =>
     var eventName = fields.GetValueOrDefault("event", "");
     spotifyStore.ApplyEvent(eventName, fields);
     return Results.Ok(new { ok = true });
+});
+
+// ---- AirPlay endpoints ----
+
+// GET /api/airplay – receiver status.
+app.MapGet("/api/airplay", () =>
+{
+    // Keep the in-memory store in sync with the receiver process.
+    airplayStore.SetStatus(airplay.Running ? "running" : "stopped");
+    return Results.Ok(new
+    {
+        running = airplay.Running,
+        status = airplayStore.Status,
+    });
 });
 
 // ---- Linked zones (combined zones) endpoints ----
