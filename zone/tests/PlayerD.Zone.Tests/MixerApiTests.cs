@@ -5,8 +5,8 @@ using Xunit;
 
 namespace PlayerD.Zone.Tests;
 
-public class MixerApiTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public class MixerApiTests(ZoneAppFactory factory)
+    : IClassFixture<ZoneAppFactory>
 {
     private record MixerValue(int Level, bool Muted);
     private record State(int Master, bool Muted, Dictionary<string, MixerValue> Sources, Dictionary<string, MixerValue> Speakers);
@@ -17,7 +17,7 @@ public class MixerApiTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Mixer_returns_levels_layout_and_audio_status()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateSignedInClient();
 
         var response = await client.GetAsync("/api/mixer");
 
@@ -33,7 +33,7 @@ public class MixerApiTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Mixer_levels_can_be_saved_and_read_back()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateSignedInClient();
 
         var save = await client.PutAsJsonAsync("/api/mixer", new
         {

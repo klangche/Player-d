@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { fetchAuthStatus, signOut } from "./api";
 import { StoreProvider } from "./store";
 import { Link, NavIcon, TestBuild, usePath } from "./ui";
 import { Zones } from "./screens/Zones";
@@ -6,8 +7,15 @@ import { ZoneView } from "./screens/ZoneView";
 import { Patch } from "./screens/Patch";
 import { Settings } from "./screens/Settings";
 import { Login } from "./screens/Login";
+import { ChangePassword } from "./screens/ChangePassword";
 
 const SESSION_KEY = "pd-test-login";
+
+type Auth =
+  | { mode: "checking" }
+  /** The zone app does not answer: the README screenshot build. */
+  | { mode: "test"; signedIn: boolean }
+  | { mode: "live"; signedIn: boolean; mustChange: boolean };
 
 function Screen({ path }: { path: string }) {
   if (path.startsWith("/z/")) {
@@ -33,50 +41,99 @@ function isTab(path: string, to: string): boolean {
   return path.startsWith(to);
 }
 
-export function App() {
-  const path = usePath();
-  const [signedIn, setSignedIn] = useState(() => sessionStorage.getItem(SESSION_KEY) === "1");
-
-  const signIn = () => {
-    sessionStorage.setItem(SESSION_KEY, "1");
-    setSignedIn(true);
-    window.history.replaceState(null, "", "/");
-    window.dispatchEvent(new PopStateEvent("popstate"));
-  };
-
+function Shell({ path }: { path: string }) {
   const zoneMode = path.startsWith("/z/") || path.startsWith("/g/");
 
   return (
+    <div className={`app ${zoneMode ? "zone-mode" : ""}`.trim()}>
+      {!zoneMode ? (
+        <nav className="rail" aria-label="Main">
+          <span className="brand">Player-d</span>
+          <Link to="/" className={isTab(path, "/") ? "active" : ""}>
+            <NavIcon name="zones" />
+            Zones
+          </Link>
+          <Link to="/setup/dante" className={isTab(path, "/setup") ? "active" : ""}>
+            <NavIcon name="setup" />
+            Setup
+          </Link>
+          <Link to="/settings" className={isTab(path, "/settings") ? "active" : ""}>
+            <NavIcon name="settings" />
+            Settings
+          </Link>
+          <span className="rail-foot">test build</span>
+        </nav>
+      ) : null}
+      <main className="content">
+        <Screen path={path} />
+      </main>
+    </div>
+  );
+}
+
+export function App() {
+  const path = usePath();
+  const [auth, setAuth] = useState<Auth>({ mode: "checking" });
+
+  // Ask the zone app for the session. No answer: the test build.
+  useEffect(() => {
+    let alive = true;
+    fetchAuthStatus().then(
+      (status) => {
+        if (alive) setAuth({ mode: "live", signedIn: status.signedIn, mustChange: status.mustChange });
+      },
+      () => {
+        if (alive) setAuth({ mode: "test", signedIn: sessionStorage.getItem(SESSION_KEY) === "1" });
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  function signedIn(mustChange: boolean) {
+    if (auth.mode === "test") {
+      sessionStorage.setItem(SESSION_KEY, "1");
+      setAuth({ mode: "test", signedIn: true });
+      return;
+    }
+    if (auth.mode === "live") {
+      setAuth({ mode: "live", signedIn: true, mustChange });
+    }
+  }
+
+  function passwordChanged() {
+    if (auth.mode === "live") {
+      setAuth({ mode: "live", signedIn: true, mustChange: false });
+    }
+  }
+
+  async function signOutHere() {
+    try {
+      await signOut();
+    } finally {
+      window.location.reload();
+    }
+  }
+
+  const isSignedIn =
+    auth.mode === "live" ? auth.signedIn : auth.mode === "test" ? auth.signedIn : false;
+
+  return (
     <TestBuild>
-      <StoreProvider>
-        {!signedIn ? (
-          <Login onSignIn={signIn} />
-        ) : (
-          <div className={`app ${zoneMode ? "zone-mode" : ""}`.trim()}>
-            {!zoneMode ? (
-              <nav className="rail" aria-label="Main">
-                <span className="brand">Player-d</span>
-                <Link to="/" className={isTab(path, "/") ? "active" : ""}>
-                  <NavIcon name="zones" />
-                  Zones
-                </Link>
-                <Link to="/setup/dante" className={isTab(path, "/setup") ? "active" : ""}>
-                  <NavIcon name="setup" />
-                  Setup
-                </Link>
-                <Link to="/settings" className={isTab(path, "/settings") ? "active" : ""}>
-                  <NavIcon name="settings" />
-                  Settings
-                </Link>
-                <span className="rail-foot">test build</span>
-              </nav>
-            ) : null}
-            <main className="content">
-              <Screen path={path} />
-            </main>
-          </div>
-        )}
-      </StoreProvider>
+      {auth.mode === "checking" ? (
+        <main className="login">
+          <p className="hint">Loading...</p>
+        </main>
+      ) : !isSignedIn ? (
+        <Login live={auth.mode === "live"} onSignedIn={signedIn} />
+      ) : auth.mode === "live" && auth.mustChange ? (
+        <ChangePassword forced onDone={passwordChanged} onSignOut={signOutHere} />
+      ) : (
+        <StoreProvider>
+          <Shell path={path} />
+        </StoreProvider>
+      )}
     </TestBuild>
   );
 }

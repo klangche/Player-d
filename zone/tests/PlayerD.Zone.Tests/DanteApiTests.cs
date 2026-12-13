@@ -5,8 +5,8 @@ using Xunit;
 
 namespace PlayerD.Zone.Tests;
 
-public class DanteApiTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public class DanteApiTests(ZoneAppFactory factory)
+    : IClassFixture<ZoneAppFactory>
 {
     private record Device(string Id, string Name, string Ip, int RxChannels);
     private record Map(string Id, string DeviceId, int Channel, string ZoneName, string Label, string Layout);
@@ -14,7 +14,7 @@ public class DanteApiTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task A_speaker_can_be_added_and_mapped_to_a_zone()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateSignedInClient();
         var name = $"DANTE-API-{Guid.NewGuid():N}"[..20];
 
         // Add one Dante device = one speaker.

@@ -1,8 +1,19 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { deleteZone, fetchHealth, fetchZone, saveZone, type Health, type ZoneSettings } from "../api";
+import {
+  deleteZone,
+  fetchAuthStatus,
+  fetchHealth,
+  fetchZone,
+  saveZone,
+  signOutAll,
+  type AuthStatus,
+  type Health,
+  type ZoneSettings,
+} from "../api";
 import { FEATURE_STATUS } from "../mock";
 import { useStore } from "../store";
 import { Bang, NotYet } from "../ui";
+import { ChangePassword } from "./ChangePassword";
 
 function Card({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
@@ -31,10 +42,20 @@ export function Settings() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteName, setDeleteName] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [auth, setAuth] = useState<AuthStatus | null>(null);
 
   useEffect(() => {
     fetchHealth().then(setHealth, (error: Error) => setHealthError(error.message));
+    fetchAuthStatus().then(setAuth, () => setAuth(null));
   }, []);
+
+  async function signEverywhereOut() {
+    try {
+      await signOutAll();
+    } finally {
+      window.location.reload();
+    }
+  }
 
   useEffect(() => {
     fetchZone()
@@ -127,19 +148,34 @@ export function Settings() {
         </button>
       </Card>
 
-      <Card title="Account" action={<Bang reason="Real login, password change and sessions are not built yet (steps 4 and 11)." />}>
-        <div className="settings-row">
-          <span>Change password</span>
-          <NotYet reason="Password change needs the real login and storage (steps 4 and 11)." className="button">
-            Change
-          </NotYet>
-        </div>
-        <div className="settings-row">
-          <span>Sign out of all sessions</span>
-          <NotYet reason="Sessions are not built yet (step 11)." className="button">
-            Sign out
-          </NotYet>
-        </div>
+      <Card title="Account">
+        {auth?.signedIn ? (
+          <>
+            <p className="hint">Change the admin password. Other devices are signed out; this one stays.</p>
+            <ChangePassword />
+            <div className="settings-row">
+              <span>Sign out of all sessions</span>
+              <button type="button" className="button" onClick={signEverywhereOut}>
+                Sign out
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="settings-row">
+              <span>Change password</span>
+              <NotYet reason="Change the password after signing in. When the zone app answers, this button goes away." className="button">
+                Change
+              </NotYet>
+            </div>
+            <div className="settings-row">
+              <span>Sign out of all sessions</span>
+              <NotYet reason="Sessions exist only when the zone app answers. The test build has no session." className="button">
+                Sign out
+              </NotYet>
+            </div>
+          </>
+        )}
       </Card>
 
       <Card title="License" action={<Bang reason="The offline license is not built yet (step 11)." />}>

@@ -28,6 +28,14 @@ var groupStore = new GroupStore(groupsFile);
 var mixerFile = builder.Configuration["PLAYERD_MIXER_FILE"] ?? "/config/mixer.json";
 var mixerStore = new MixerStore(mixerFile);
 
+// Admin password hash and web sessions on the named volume /config/auth.json.
+// The first start makes a password and prints it to the log once.
+var authFile = builder.Configuration["PLAYERD_AUTH_FILE"] ?? "/config/auth.json";
+var auth = new AuthStore(
+    authFile,
+    builder.Configuration["PLAYERD_ADMIN_PASSWORD"],
+    string.Equals(builder.Configuration["PLAYERD_RESET_PASSWORD"], "true", StringComparison.OrdinalIgnoreCase));
+
 // Spotify Connect receiver state (now playing from librespot).
 var spotifyStore = new SpotifyStore();
 
@@ -69,8 +77,97 @@ app.Lifetime.ApplicationStopping.Register(() => { airplay.Stop(); spotify.Stop()
 
 var version = app.Configuration["PLAYERD_VERSION"] ?? "dev";
 
+if (auth.NewPassword is not null)
+{
+    app.Logger.LogWarning(
+        "Admin password for zone {Name}: {Password}  (sign in, then set your own password)",
+        zoneStore.Current.Name,
+        auth.NewPassword);
+}
+
 // Health check (always serves current version).
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", version }));
+
+// ---- Login and sessions ----
+// The web page needs a session for every /api call except health and
+// these auth calls. The cookie is HttpOnly, so a script cannot read it.
+static CookieOptions SessionCookie() => new()
+{
+    HttpOnly = true,
+    SameSite = SameSiteMode.Lax,
+    Path = "/",
+    MaxAge = AuthStore.SessionLife,
+};
+
+app.MapGet("/api/auth/status", (HttpContext context) =>
+{
+    var signedIn = auth.IsValidSession(context.Request.Cookies[AuthStore.CookieName]);
+    return Results.Ok(new
+    {
+        required = true,
+        signedIn,
+        mustChange = signedIn && auth.MustChange,
+    });
+});
+
+app.MapPost("/api/auth/login", (LoginRequest request, HttpContext context) =>
+{
+    if (!auth.Verify(request.Password ?? ""))
+    {
+        return Results.Json(new { error = "Wrong password." }, statusCode: 401);
+    }
+    var token = auth.CreateSession();
+    context.Response.Cookies.Append(AuthStore.CookieName, token, SessionCookie());
+    return Results.Ok(new { mustChange = auth.MustChange });
+});
+
+app.MapPost("/api/auth/change", (PasswordChange request, HttpContext context) =>
+{
+    var token = context.Request.Cookies[AuthStore.CookieName];
+    if (!auth.IsValidSession(token))
+    {
+        return Results.Json(new { error = "Sign in first." }, statusCode: 401);
+    }
+    var error = auth.ChangePassword(request.CurrentPassword ?? "", request.NewPassword ?? "", token);
+    return error is null ? Results.Ok(new { changed = true }) : Results.BadRequest(new { error });
+});
+
+app.MapPost("/api/auth/logout", (HttpContext context) =>
+{
+    auth.Revoke(context.Request.Cookies[AuthStore.CookieName]);
+    context.Response.Cookies.Delete(AuthStore.CookieName, new CookieOptions { Path = "/" });
+    return Results.Ok(new { signedOut = true });
+});
+
+app.MapPost("/api/auth/logout-all", (HttpContext context) =>
+{
+    auth.RevokeAll();
+    context.Response.Cookies.Delete(AuthStore.CookieName, new CookieOptions { Path = "/" });
+    return Results.Ok(new { signedOut = true, all = true });
+});
+
+// Every other /api call needs a session.
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path;
+    var open = !path.StartsWithSegments("/api")
+        || path.StartsWithSegments("/api/auth")
+        || path.StartsWithSegments("/api/health");
+    if (open)
+    {
+        await next();
+        return;
+    }
+
+    if (!auth.IsValidSession(context.Request.Cookies[AuthStore.CookieName]))
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        await context.Response.WriteAsJsonAsync(new { error = "Sign in first." });
+        return;
+    }
+
+    await next();
+});
 
 // GET /api/zone – returns the current zone settings (app state or YAML seed).
 app.MapGet("/api/zone", () => Results.Ok(zoneStore.Current));
@@ -219,6 +316,9 @@ app.Logger.LogInformation(
     "Player-d zone {Name} ({DanteName}) listening on port {Port}",
     zoneStore.Current.Name,
     zoneStore.Current.DanteName,
+    zoneStore.Current.Port);
+app.Logger.LogInformation(
+    "Sign in at http://<host>:{Port}. The first-run password is in the log line above.",
     zoneStore.Current.Port);
 
 app.Run();

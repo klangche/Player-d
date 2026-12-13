@@ -31,6 +31,62 @@ export interface DanteMap {
   layout: string;
 }
 
+export interface AuthStatus {
+  required: boolean;
+  signedIn: boolean;
+  mustChange: boolean;
+}
+
+/** Asks the zone app who we are. Throws when the app is not reachable. */
+export async function fetchAuthStatus(fetcher: typeof fetch = fetch): Promise<AuthStatus> {
+  const response = await fetcher("/api/auth/status");
+  if (!response.ok) throw await failure("Check login", response);
+  const body = (await response.json()) as Partial<AuthStatus>;
+  if (body.required !== true) throw new Error("The zone app did not answer the login check.");
+  return { required: true, signedIn: body.signedIn === true, mustChange: body.mustChange === true };
+}
+
+/** Signs in with the admin password. The zone app sets an HttpOnly cookie. */
+export async function signIn(
+  password: string,
+  fetcher: typeof fetch = fetch,
+): Promise<{ mustChange: boolean }> {
+  const response = await fetcher("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+  if (!response.ok) throw await failure("Sign in", response);
+  const body = (await response.json()) as { mustChange?: boolean };
+  return { mustChange: body.mustChange === true };
+}
+
+/** Sets a new admin password. Other sessions are signed out. */
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+  fetcher: typeof fetch = fetch,
+): Promise<void> {
+  const response = await fetcher("/api/auth/change", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  if (!response.ok) throw await failure("Change password", response);
+}
+
+/** Signs this device out. */
+export async function signOut(fetcher: typeof fetch = fetch): Promise<void> {
+  const response = await fetcher("/api/auth/logout", { method: "POST" });
+  if (!response.ok) throw await failure("Sign out", response);
+}
+
+/** Signs every device out. */
+export async function signOutAll(fetcher: typeof fetch = fetch): Promise<void> {
+  const response = await fetcher("/api/auth/logout-all", { method: "POST" });
+  if (!response.ok) throw await failure("Sign out", response);
+}
+
 export async function fetchHealth(fetcher: typeof fetch = fetch): Promise<Health> {
   const response = await fetcher("/api/health");
   if (!response.ok) {

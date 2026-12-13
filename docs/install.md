@@ -75,10 +75,12 @@ docker compose -f docker-compose.yml -f docker-compose.test.yml up --build
 
 The four slots answer on ports 8080 to 8083. Open `http://localhost:8080`
 (set `PLAYERD_TEST_PORT` if 8080 is taken; the other slots follow).
-Login is mocked: any password works. A "!" on a control means that part
-is not built yet; click it for the reason. Settings > Test build status
-lists everything. Zones, levels and the patch table are mock data in
-memory, so they reset on reload and nothing reaches a Dante device.
+The first start prints the admin password in the log
+(`docker compose logs zone-1`). Sign in with it and set your own
+password. A "!" on a control means that part is not built yet; click it
+for the reason. Settings > Test build status lists everything. Zones,
+levels and the patch table are mock data in memory, so they reset on
+reload and nothing reaches a Dante device.
 
 ## First login
 
@@ -114,6 +116,12 @@ Lost password: set `PLAYERD_RESET_PASSWORD: "true"` in the YAML and
 redeploy. A new password is printed in the log; set it back to
 `"false"` after logging in. While `true`, every start (including a host
 reboot) prints a new password and the previous one stops working.
+
+Sessions last 30 days and survive a restart. The password hash and the
+session hashes are in `/config/auth.json`. Every `/api` call except
+`/api/health` and the login calls needs a session. `PLAYERD_ADMIN_PASSWORD`
+sets the first password instead of a generated one; use it only for
+automated tests, because the value is then in the YAML.
 
 ## Settings
 

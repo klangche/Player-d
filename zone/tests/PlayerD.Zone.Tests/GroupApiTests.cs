@@ -5,8 +5,8 @@ using Xunit;
 
 namespace PlayerD.Zone.Tests;
 
-public class GroupApiTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public class GroupApiTests(ZoneAppFactory factory)
+    : IClassFixture<ZoneAppFactory>
 {
     private record Group(string Slug, string Name, int Master, bool Muted, string Active, Dictionary<string, int> Sends);
     private record Link(string ZoneSlug, string GroupSlug);
@@ -15,7 +15,7 @@ public class GroupApiTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Linked_zones_can_be_saved_and_read_back()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateSignedInClient();
         var slug = $"party-{Guid.NewGuid():N}"[..14];
 
         var save = await client.PutAsJsonAsync("/api/groups", new
@@ -40,7 +40,7 @@ public class GroupApiTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task A_group_without_a_name_is_rejected()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateSignedInClient();
 
         var save = await client.PutAsJsonAsync("/api/groups", new
         {
