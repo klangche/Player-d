@@ -3,8 +3,29 @@
 This is the non-Docker install. It runs one Player-d zone on a
 Debian or Ubuntu machine, VM or LXC container. Docker stays an option.
 
-Use it when Docker is not available. Use Docker when you want more than
-one zone on one host.
+Use it when Docker is not available, or when a VM or container is the
+usual way to run software in your network.
+
+## Docker, VM or LXC?
+
+Keep both. They solve different jobs, and the zone app is the same code
+in both.
+
+| You want | Use |
+| -------- | --- |
+| Many zones on one machine | Docker Compose or Portainer |
+| One zone, and Docker is not allowed | A VM or an LXC container |
+| The smallest footprint | LXC (one kernel, less memory) |
+| A known, isolated machine | A VM |
+
+LXC is the better non-Docker option for one zone. It starts in about a
+second, uses less memory than a VM, and passes the Dante NIC through
+with a macvlan interface. A VM is the safer choice when you want a full
+kernel boundary or your team already manages VM images.
+
+Docker stays the main way. The stack declares zones, IPs and speakers
+in one YAML, and the images are built for you. The VM/LXC install builds
+from source and runs one zone, so it is more work to set up.
 
 ## What you get
 

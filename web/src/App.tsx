@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { StoreProvider } from "./store";
-import { Link, TestBuild, usePath } from "./ui";
+import { Link, NavIcon, TestBuild, usePath } from "./ui";
 import { Zones } from "./screens/Zones";
 import { ZoneView } from "./screens/ZoneView";
 import { Patch } from "./screens/Patch";
@@ -53,12 +53,15 @@ export function App() {
               <nav className="rail" aria-label="Main">
                 <span className="brand">Player-d</span>
                 <Link to="/" className={isTab(path, "/") ? "active" : ""}>
+                  <NavIcon name="zones" />
                   Zones
                 </Link>
                 <Link to="/setup/dante" className={isTab(path, "/setup") ? "active" : ""}>
+                  <NavIcon name="setup" />
                   Setup
                 </Link>
                 <Link to="/settings" className={isTab(path, "/settings") ? "active" : ""}>
+                  <NavIcon name="settings" />
                   Settings
                 </Link>
                 <span className="rail-foot">test build</span>

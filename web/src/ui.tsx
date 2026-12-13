@@ -6,9 +6,10 @@ import {
   useContext,
   useEffect,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
-import { formatDb, MIN_DB, stepDb } from "./volume";
+import { MIN_DB, formatDb, stepDb } from "./volume";
 
 export function usePath(): string {
   const [path, setPath] = useState(window.location.pathname);
@@ -163,6 +164,7 @@ export function LevelSlider({
 }) {
   const db = muted ? `${formatDb(value)}, muted` : formatDb(value);
   const step = (delta: number) => onChange(stepDb(value, delta));
+  const fill = ((value - MIN_DB) / (0 - MIN_DB)) * 100;
   return (
     <div className={`level ${compact ? "level-compact" : ""} ${muted ? "is-muted" : ""}`.trim()}>
       {steppers ? (
@@ -185,6 +187,7 @@ export function LevelSlider({
         value={value}
         aria-label={`${label} (${db})`}
         aria-valuetext={db}
+        style={{ "--level": `${fill}%` } as CSSProperties}
         onChange={(event) => onChange(Number(event.target.value))}
       />
       <span className="level-value">{muted ? "Mute" : formatDb(value)}</span>
@@ -244,5 +247,46 @@ export function Toggle({
     >
       <span />
     </button>
+  );
+}
+
+/** Three bars that move while a zone plays. */
+export function Playing({ label }: { label: string }) {
+  return (
+    <span className="eq" role="img" aria-label={label}>
+      <span />
+      <span />
+      <span />
+    </span>
+  );
+}
+
+/** Navigation icons: one stroke weight, 24 px grid. */
+export function NavIcon({ name }: { name: "zones" | "setup" | "settings" }) {
+  const paths = {
+    zones: (
+      <>
+        <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+        <path d="M9 9.2v5.6l4.6-2.8z" />
+      </>
+    ),
+    setup: (
+      <>
+        <path d="M4 8h10M18 8h2M4 16h4M12 16h8" />
+        <circle cx="16" cy="8" r="2" />
+        <circle cx="10" cy="16" r="2" />
+      </>
+    ),
+    settings: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 3.6v2.1M12 18.3v2.1M20.4 12h-2.1M5.7 12H3.6M18 6l-1.5 1.5M7.5 16.5 6 18M18 18l-1.5-1.5M7.5 7.5 6 6" />
+      </>
+    ),
+  };
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {paths[name]}
+    </svg>
   );
 }

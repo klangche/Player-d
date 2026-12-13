@@ -3,7 +3,7 @@ import { LAYOUT_LABEL, SOURCE_LABEL, type ZoneGroup } from "../mock";
 import { Spectrum } from "../Spectrum";
 import { MIN_DB } from "../volume";
 import { useStore, type AnyZone } from "../store";
-import { Art, Link, LevelSlider, Toggle } from "../ui";
+import { Art, Link, LevelSlider, Playing, Toggle } from "../ui";
 
 function isGroup(item: AnyZone): item is ZoneGroup {
   return "sends" in item && !(item as { speakers?: unknown }).speakers;
@@ -64,7 +64,10 @@ export function Zones() {
                   ) : null}
                 </Art>
                 <div className="zone-card-text">
-                  <h2>{item.name}</h2>
+                  <h2>
+                    {item.name}
+                    {playing && !item.muted ? <Playing label="Playing" /> : null}
+                  </h2>
                   <p>
                     {group
                       ? zones.length > 0
