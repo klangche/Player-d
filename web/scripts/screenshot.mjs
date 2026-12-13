@@ -25,7 +25,7 @@ const browser = await chromium.launch();
 try {
   await mkdir(outDir, { recursive: true });
 
-  const shot = async (route, file, { width, height, fullPage, scale = 1 }) => {
+  const shot = async (route, file, { width, height, fullPage, scale = 1, ready = ".zone-card" }) => {
     const page = await browser.newPage({
       viewport: { width, height },
       deviceScaleFactor: scale,
@@ -33,7 +33,7 @@ try {
     });
     await page.addInitScript(() => sessionStorage.setItem("pd-test-login", "1"));
     await page.goto(ORIGIN + route, { waitUntil: "load" });
-    await page.locator(".zone-card").first().waitFor({ timeout: 15000 });
+    await page.locator(ready).first().waitFor({ timeout: 15000 });
     await page.waitForTimeout(600);
     await page.screenshot({ path: join(outDir, file), fullPage });
     await page.close();
@@ -42,7 +42,7 @@ try {
 
   await shot("/", "gui-1440.png", { width: 1440, height: 900, fullPage: false });
   await shot("/", "gui-390.png", { width: 390, height: 844, fullPage: true, scale: 2 });
-  await shot("/z/showroom", "gui-zone-390.png", { width: 390, height: 844, fullPage: true, scale: 2 });
+  await shot("/z/showroom", "gui-zone-390.png", { width: 390, height: 844, fullPage: true, scale: 2, ready: ".zone-view" });
 } finally {
   await browser.close();
   await server.close();
