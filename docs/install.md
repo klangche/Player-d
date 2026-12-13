@@ -10,11 +10,13 @@ zones on one host; the VM/LXC install is for one zone.
 1. Portainer stack (main way)
 2. Docker Compose
 
-Everything the stack needs is declared in that file: images, volumes,
-folders, capabilities and settings. The settings are plain values in the
-`x-settings` block at the top of the file; edit them there. There is no
-`.env` file and no Portainer environment variable to set. The README
-shows the same file. Nothing is set up on the host by hand.
+The file declares images, volumes, folders, capabilities and settings.
+Zones are not declared in it: the stack starts four empty zone slots,
+and you name and set up each zone in its web page. The settings are
+plain values in the `x-settings` block at the top of the file; edit
+them there. There is no `.env` file and no Portainer environment
+variable to set. The README shows the same file. Nothing is set up on
+the host by hand.
 
 ## Requirements
 
@@ -71,7 +73,8 @@ bridge networking, with only the web port published:
 docker compose -f docker-compose.yml -f docker-compose.test.yml up --build
 ```
 
-Open `http://localhost:8080` (set `PLAYERD_TEST_PORT` if 8080 is taken).
+The four slots answer on ports 8080 to 8083. Open `http://localhost:8080`
+(set `PLAYERD_TEST_PORT` if 8080 is taken; the other slots follow).
 Login is mocked: any password works. A "!" on a control means that part
 is not built yet; click it for the reason. Settings > Test build status
 lists everything. Zones, levels and the patch table are mock data in
@@ -79,11 +82,33 @@ memory, so they reset on reload and nothing reaches a Dante device.
 
 ## First login
 
-1. Read the generated password in the `player-d-zone-kitchen` log:
-   - Portainer: Containers > player-d-zone-kitchen > Logs.
-   - Compose: `docker compose logs zone-kitchen`.
-2. Open `http://<host>:8080` (or your `PLAYERD_HTTP_PORT`).
+The stack starts four empty zone slots. Each slot has its own IP on the
+Dante LAN and its own web page.
+
+1. Read the generated password in the `player-d-zone-1` log:
+   - Portainer: Containers > player-d-zone-1 > Logs.
+   - Compose: `docker compose logs zone-1`.
+2. Open the slot page at `http://192.168.10.11:8080` (or the IP you gave
+   slot 1). The Docker host cannot reach its own macvlan containers, so
+   open it from another machine on the LAN.
 3. Log in and set a new password. The generated password stops working.
+
+## Create a zone
+
+A zone is a slot with a name and speakers. Fill a free slot:
+
+1. Open a free slot page, for example `http://192.168.10.12:8080`.
+2. Go to Settings > Zone. Set the name, the Dante name, the channel
+   count and the speakers.
+3. Select Save zone.
+
+The zone keeps its settings in `/config/zone.json`. The slot number and
+IP stay in the YAML. Adding a zone needs only the admin session; it asks
+for no extra password. Delete is in the same card, and it asks you to
+type the zone name.
+
+A used slot is a zone. A free slot has the name `Zone` and no speakers.
+Repeat the steps for another free slot to add another zone.
 
 Lost password: set `PLAYERD_RESET_PASSWORD: "true"` in the YAML and
 redeploy. A new password is printed in the log; set it back to
@@ -110,12 +135,12 @@ Keep numbers and `true`/`false` in quotes.
 
 Two more settings are elsewhere in the file:
 
-- Image tag: `:latest` on each zone `image:` line. Change all
+- Image tag: `:latest` on each slot `image:` line. Change all
   of them to pin a version (for example `:0.2.0`) or to `:dev` for the
   newest beta build from the `dev` branch.
-- Data location: `player-d-data:/config` under `zone-kitchen` uses a named
-  volume. For a host folder, replace it with an absolute path, for
-  example `/opt/player-d:/config`.
+- Data location: `zone-1-data:/config` uses a named volume. For a host
+  folder, replace it with an absolute path, for example
+  `/opt/player-d/zone-1:/config`.
 
 The network values (port, host name, Dante NIC, sample rate) are set
 only in the YAML. Settings > Network shows them read-only; change them
@@ -151,7 +176,9 @@ Add registry > Custom, with a GitHub token that has `read:packages`).
 
 | Service   | Image                               | Role                                        |
 | --------- | ----------------------------------- | ------------------------------------------- |
-| `zone-kitchen`, `zone-bar` | `ghcr.io/klangche/player-d-zone`    | One zone app per service: web page, API, mixer |
+| `zone-1` to `zone-4` | `ghcr.io/klangche/player-d-zone`    | One empty zone slot per service: web page, API, mixer. Name it in its page. |
 
-Each zone runs its own receivers in later steps for each zone. A source turned off in
-Settings stays idle; its container keeps running.
+To add a fifth slot, copy the `zone-4` block in the YAML, change the
+number, the Dante name and the IP, and add its volume. Each zone runs
+its own receivers in later steps. A source turned off in Settings stays
+idle; its container keeps running.

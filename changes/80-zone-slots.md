@@ -1,0 +1,3 @@
+Type: enhancement
+Summary: Removed the zone declarations from `docker-compose.yml`. The stack now starts four empty zone slots, each with its own Dante name, IP and `/config` volume. Zones are named and set up only in the WebGUI, and adding one needs no extra password. A combined zone gets its own address at `/g/<slug>`. README, install guide and the GUI specification are updated, and the test compose file runs the four slots on published ports.
+Breaking: yes. Existing `zone-kitchen` and `zone-bar` services are gone. The zone settings in `/config` are kept if you point a slot volume at the old volume.

@@ -45,7 +45,9 @@ from source and runs one zone, so it is more work to set up.
 - An account and hardware for live Spotify and AirPlay checks.
 
 One zone per VM or LXC container. Two zones need two machines, because
-each zone runs its own PTP clock and its own Dante device.
+each zone runs its own PTP clock and its own Dante device. The install
+is the same as one Docker slot: the zone settings are in the web page,
+not in the install command.
 
 ## Quick demo (no Dante hardware)
 

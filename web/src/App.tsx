@@ -13,6 +13,10 @@ function Screen({ path }: { path: string }) {
   if (path.startsWith("/z/")) {
     return <ZoneView slug={path.slice(3)} />;
   }
+  // A combined (linked) zone has its own address: /g/<slug>.
+  if (path.startsWith("/g/")) {
+    return <ZoneView slug={path.slice(3)} />;
+  }
   if (path === "/setup/dante") {
     return <Patch />;
   }
@@ -24,7 +28,7 @@ function Screen({ path }: { path: string }) {
 
 function isTab(path: string, to: string): boolean {
   if (to === "/") {
-    return path === "/" || path.startsWith("/z/");
+    return path === "/" || path.startsWith("/z/") || path.startsWith("/g/");
   }
   return path.startsWith(to);
 }
@@ -40,7 +44,7 @@ export function App() {
     window.dispatchEvent(new PopStateEvent("popstate"));
   };
 
-  const zoneMode = path.startsWith("/z/");
+  const zoneMode = path.startsWith("/z/") || path.startsWith("/g/");
 
   return (
     <TestBuild>

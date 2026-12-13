@@ -53,6 +53,7 @@ same entries in a left rail. The other screens below are not tabs.
 | -------- | ------------------ | ------------------------------------ |
 | Zones    | `/`                | zone cards with now playing, volume  |
 | Zone     | `/z/:slug`         | zone view (section 4)                |
+| Combined zone | `/g/:slug`    | one zone view for a linked group     |
 | Setup    | `/setup/dante`     | Dante controller (section 5)         |
 |          | `/setup/zones`     | create, rename, delete zones         |
 | Settings | `/settings`        | system, account, license (section 6) |
@@ -63,6 +64,10 @@ Zone address: opening `<slug>.player-d.local:<port>` or
 - No tab bar. Only that zone's view and a link to "All zones".
 - Setup and Settings are hidden; they stay reachable from the main
   address.
+
+A combined zone has its own address too: `<slug>.player-d.local` or
+`<host>:<port>/g/<slug>`. The main app serves it and mixes its member
+zones. A combined zone has no container of its own.
 
 A login is still required. Slugs are made from the zone name and are
 unique. They are also mDNS host labels: `a-z`, `0-9` and `-` only, no
@@ -92,7 +97,8 @@ its slug and asks first.
 +--------------------------------------+
 ```
 
-- One card per zone, "All zones" pinned first.
+- One card per zone, "All zones" pinned first. A free slot that has
+  no name and no speakers is not shown.
 - Each card shows: art, zone name, track and artist, source badge,
   play/pause, and the zone volume (master).
 - Tap the card to open the zone. Drag the slider to set the master
@@ -194,8 +200,14 @@ v Mic-in  192.168.1.40 48k | Amp-1 Rx 3        Kitchen     Ceiling        Mono L
 - Manual entry (device name + channel) is available when discovery is
   incomplete.
 
-Zones are created in `/setup/zones` (name, slug preview) or inline from
-the patch picker ("New zone...").
+Zones come from the empty zone slots in the stack YAML. The YAML holds
+only the slot number, the Dante name, the IP and the volume; the name,
+speakers, channels and levels are set in the GUI.
+
+`/setup/zones` lists the free and the used slots. Give a free slot a
+name and speakers, or pick a free slot in the patch picker ("New
+zone..."). Adding a zone needs no password: the admin session is
+enough. Delete asks for the exact zone name.
 
 ## 6. Settings
 
@@ -213,7 +225,7 @@ Cards, each saved on its own:
 ## 7. Login and first run
 
 - First start: The zone app generates a random password and prints it once in
-  the log (`docker compose logs zone-kitchen`). Only the hash is stored.
+  the log (`docker compose logs zone-1`). Only the hash is stored.
 - The login page has a single password field. There is one admin
   account in v0.2.
 - After the first login, the user must set a new password (minimum 10

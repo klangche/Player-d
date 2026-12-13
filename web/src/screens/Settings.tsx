@@ -230,7 +230,7 @@ export function Settings() {
                 Speakers, separated by comma
                 <input value={zoneSpeakersText} onChange={(e) => setZoneSpeakersText(e.target.value)} disabled={zoneSaving} />
               </label>
-              <p className="hint">Web port: {zone.port} (set in the stack YAML, not changed here). Other values are saved in the zone app. Dante speakers are mapped in Setup · Dante manager.</p>
+              <p className="hint">A free slot has the name Zone. Set a name, channels and speakers to make it a zone. Web port: {zone.port} (set in the stack YAML, not changed here). Values are saved in the zone app. Dante speakers are mapped in Setup · Dante manager. No password is needed; the admin session is enough.</p>
               <button type="button" className="button wide" onClick={save} disabled={zoneSaving}>
                 {zoneSaving ? "Saving..." : "Save zone"}
               </button>
