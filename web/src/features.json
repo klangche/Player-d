@@ -1,9 +1,9 @@
 [
-  { "name": "Zones list and zone view", "state": "works", "note": "Mock data, in memory." },
+  { "name": "Zones list and zone view", "state": "works", "note": "Mock list; the levels and the active source save in the zone app." },
   {
     "name": "Max, source, speaker levels in dB",
     "state": "works",
-    "note": "Mock data, lost on reload. Zone max limits sources and speakers."
+    "note": "Saved in /config/levels.json in the zone app, with the active source. Zone max limits sources and speakers."
   },
   {
     "name": "Dante Rx patch table and rules",

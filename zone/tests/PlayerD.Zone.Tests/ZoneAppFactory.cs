@@ -14,11 +14,14 @@ public class ZoneAppFactory : WebApplicationFactory<Program>
 
     private readonly string _authFile =
         Path.Combine(Path.GetTempPath(), $"pd-auth-{Guid.NewGuid():N}.json");
+    private readonly string _levelsFile =
+        Path.Combine(Path.GetTempPath(), $"pd-levels-{Guid.NewGuid():N}.json");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("PLAYERD_ADMIN_PASSWORD", Password);
         builder.UseSetting("PLAYERD_AUTH_FILE", _authFile);
+        builder.UseSetting("PLAYERD_LEVELS_FILE", _levelsFile);
     }
 
     /// <summary>A client with an admin session, as after a sign-in.</summary>

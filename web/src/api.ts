@@ -219,6 +219,43 @@ export async function fetchZoneGroups(fetcher: typeof fetch = fetch): Promise<Zo
   return (await response.json()) as ZoneGroups;
 }
 
+/** One source or speaker level. Matches the zone app `MixerLevel`. */
+export interface MixerLevel {
+  level: number;
+  muted: boolean;
+}
+
+/** Levels and active source for one zone. Matches the zone app `ZoneLevels`. */
+export interface ZoneLevels {
+  master: number;
+  muted: boolean;
+  active: string;
+  sources: Record<string, MixerLevel>;
+  speakers: Record<string, MixerLevel>;
+}
+
+/** Matches the zone app `LevelsState`. */
+export interface LevelsState {
+  zones: Record<string, ZoneLevels>;
+}
+
+export async function fetchLevels(fetcher: typeof fetch = fetch): Promise<LevelsState> {
+  const response = await fetcher("/api/levels");
+  if (!response.ok) throw await failure("Load levels", response);
+  return (await response.json()) as LevelsState;
+}
+
+/** Replaces the zone levels. Returns the state from the zone app. */
+export async function saveLevels(state: LevelsState, fetcher: typeof fetch = fetch): Promise<LevelsState> {
+  const response = await fetcher("/api/levels", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(state),
+  });
+  if (!response.ok) throw await failure("Save levels", response);
+  return (await response.json()) as LevelsState;
+}
+
 /** Replaces the whole linked-zone state. Returns the state from the zone app. */
 export async function saveZoneGroups(state: ZoneGroups, fetcher: typeof fetch = fetch): Promise<ZoneGroups> {
   const response = await fetcher("/api/groups", {
