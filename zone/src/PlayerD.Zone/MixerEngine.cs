@@ -21,17 +21,19 @@ public sealed class MixerEngine : IDisposable
     private readonly MixerStore _store;
     private readonly Func<MixerLayout> _layout;
     private readonly ILogger _log;
+    private readonly SpotifyAudio? _spotify;
     private readonly object _gate = new();
     private CancellationTokenSource? _cts;
     private Task? _task;
     private volatile bool _running;
     private string? _error;
 
-    public MixerEngine(MixerStore store, Func<MixerLayout> layout, ILogger log)
+    public MixerEngine(MixerStore store, Func<MixerLayout> layout, ILogger log, SpotifyAudio? spotify = null)
     {
         _store = store;
         _layout = layout;
         _log = log;
+        _spotify = spotify;
     }
 
     public bool Running => _running;
@@ -182,6 +184,13 @@ public sealed class MixerEngine : IDisposable
                 if (capture != IntPtr.Zero)
                 {
                     MixerMath.AddSource(left, right, rxBytes, frames, layout.RxChannels, danteGain);
+                }
+
+                if (_spotify != null)
+                {
+                    var spotify = state.Source("spotify");
+                    var spotifyGain = MixerMath.SourceGain(state.Master, spotify.Level, state.Muted || spotify.Muted);
+                    _spotify.MixInto(left, right, frames, spotifyGain);
                 }
 
                 if (playback == IntPtr.Zero)

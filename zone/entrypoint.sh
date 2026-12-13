@@ -11,6 +11,12 @@ export INFERNO_TX_CHANNELS="${PLAYERD_CHANNELS:-2}"
 export INFERNO_SAMPLE_RATE="${PLAYERD_SAMPLE_RATE:-48000}"
 export INFERNO_RX_LATENCY_NS="${PLAYERD_RX_LATENCY_NS:-10000000}"
 
+# Spotify Connect: a named pipe librespot writes raw PCM to.
+mkdir -p /tmp
+if [ ! -p /tmp/spotify.fifo ]; then
+    mkfifo /tmp/spotify.fifo 2>/dev/null || true
+fi
+
 # PTPv1 slave; exports the media clock on /tmp/ptp-usrvclock (Inferno's
 # default). Start the app even if PTP is late.
 statime -c /etc/statime/statime.toml &
