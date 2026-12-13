@@ -82,10 +82,18 @@ editor, paste the YAML below, Deploy the stack.
 # Player-d stack: one file for Portainer (Stacks > Add stack > Web
 # editor) and Docker Compose (`docker compose up -d`).
 # Change the settings below, then deploy. Nothing else is needed.
+#
+# Zones are not set in this file. The stack starts a fixed pool of empty
+# zone slots. Open a slot's page, give it a name and its speakers, and it
+# is a zone. All of that is done in the web page.
+#
+# A slot is one container with its own Dante device and its own IP, so
+# Dante sees one device per zone. To add a slot, copy a slot block,
+# change its number and give it a free IP.
 
 name: player-d
 
-# Settings, shared by every zone.
+# Settings, shared by every slot.
 x-settings: &settings
   PLAYERD_HTTP_PORT: "8080"     # Web page port inside the container
   PLAYERD_HOSTNAME: player-d    # mDNS: <zone>.player-d.local
@@ -95,10 +103,9 @@ x-settings: &settings
   PLAYERD_RESET_PASSWORD: "false"  # true: new admin password in the log on every start
   TZ: Etc/UTC
 
-# One zone = one service block below. To add a zone, copy a block and
-# change its name, Dante name, speakers and IP. Every zone runs the
-# same image (`player-d-zone`) and is its own Dante device.
-x-zone: &zone
+# One slot = one empty zone. The name, speakers, channels and levels
+# come from the web page and live in /config, not in this file.
+x-slot: &slot
   restart: unless-stopped
   image: ghcr.io/klangche/player-d-zone:latest
   environment: *settings
@@ -112,42 +119,62 @@ x-zone: &zone
       max-file: "3"
 
 # Image tag: `latest` follows the newest release. To pin a version or
-# run the beta, change `:latest` on the zone images (e.g. `:0.2.0`, `:dev`).
+# run the beta, change `:latest` on the slot images (e.g. `:0.2.0`, `:dev`).
 services:
-  zone-kitchen:
-    <<: *zone
-    container_name: player-d-zone-kitchen
+  zone-1:
+    <<: *slot
+    container_name: player-d-zone-1
     environment:
       <<: *settings
-      PLAYERD_ZONE_NAME: Kitchen
-      PLAYERD_DANTE_NAME: pd-kitchen
-      PLAYERD_CHANNELS: "2"
-      PLAYERD_SPEAKERS: Ceiling L,Ceiling R,Sub
+      # The Dante name is the slot's network identity. Change it here
+      # only if it clashes with another device.
+      PLAYERD_DANTE_NAME: pd-zone-1
     networks:
       dante-lan:
         ipv4_address: 192.168.10.11
     volumes:
-      # Config, password hash and license. For a host folder instead of
-      # the named volume, use e.g. `/opt/player-d/kitchen:/config`.
-      - zone-kitchen-data:/config
+      # Zone settings, password hash and license. For a host folder
+      # instead of a named volume, use e.g. `/opt/player-d/zone-1:/config`.
+      - zone-1-data:/config
 
-  zone-bar:
-    <<: *zone
-    container_name: player-d-zone-bar
+  zone-2:
+    <<: *slot
+    container_name: player-d-zone-2
     environment:
       <<: *settings
-      PLAYERD_ZONE_NAME: Bar
-      PLAYERD_DANTE_NAME: pd-bar
-      PLAYERD_CHANNELS: "2"
-      PLAYERD_SPEAKERS: Main,Bar L,Bar R
+      PLAYERD_DANTE_NAME: pd-zone-2
     networks:
       dante-lan:
         ipv4_address: 192.168.10.12
     volumes:
-      - zone-bar-data:/config
+      - zone-2-data:/config
+
+  zone-3:
+    <<: *slot
+    container_name: player-d-zone-3
+    environment:
+      <<: *settings
+      PLAYERD_DANTE_NAME: pd-zone-3
+    networks:
+      dante-lan:
+        ipv4_address: 192.168.10.13
+    volumes:
+      - zone-3-data:/config
+
+  zone-4:
+    <<: *slot
+    container_name: player-d-zone-4
+    environment:
+      <<: *settings
+      PLAYERD_DANTE_NAME: pd-zone-4
+    networks:
+      dante-lan:
+        ipv4_address: 192.168.10.14
+    volumes:
+      - zone-4-data:/config
 
 # The Dante LAN. Edit `parent` to the interface on the Dante network
-# and the subnet, gateway and zone IPs to your network. Note: the
+# and the subnet, gateway and slot IPs to your network. Note: the
 # Docker host itself cannot reach macvlan containers; other machines
 # on the LAN can.
 networks:
@@ -161,15 +188,27 @@ networks:
           gateway: 192.168.10.1
 
 volumes:
-  zone-kitchen-data:
-  zone-bar-data:
+  zone-1-data:
+  zone-2-data:
+  zone-3-data:
+  zone-4-data:
 ```
 <!-- compose:end -->
 
-First login: read the generated password in the `player-d-core` log
-(Portainer: Containers > player-d-core > Logs; Compose:
-`docker compose logs zone-kitchen`), open `http://<host>:8080` (or your
-`PLAYERD_HTTP_PORT`) and set a new password.
+The stack starts four empty zone slots. Each slot has its own IP and
+its own web page.
+
+First login: read the generated password in the `player-d-zone-1` log
+(Portainer: Containers > player-d-zone-1 > Logs; Compose:
+`docker compose logs zone-1`), open `http://192.168.10.11:8080` (the IP
+you gave slot 1), and set a new password. The Docker host cannot reach
+its own macvlan containers, so open the page from another machine on
+the LAN.
+
+Create a zone: open a free slot page, go to Settings > Zone, set the
+name, speakers and channels, then select Save zone. It needs only the
+admin session, no extra password. To add a fifth slot, copy the `zone-4`
+block in the YAML and change its number, Dante name and IP.
 
 Update: Portainer: Stacks > player-d > Update the stack, with "Re-pull
 image and redeploy" on. Compose: `docker compose pull && docker compose
@@ -178,7 +217,7 @@ up -d`.
 Images are published to GHCR by GitHub Actions: `latest` and `<version>`
 by the release workflow on `main`, beta builds as `dev` and
 `<version>-beta.<n>` on every merge into `dev`. Until the first release,
-change `:latest` to `:dev` on the zone images.
+change `:latest` to `:dev` on the slot images.
 
 No Docker? Install one zone on a Debian/Ubuntu VM or LXC container:
 [docs/install-vm.md](docs/install-vm.md).
