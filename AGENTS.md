@@ -379,3 +379,14 @@ Filled in by the setup pull request. Changed only by the owner.
     folders and settings are all declared in the stack; settings are
     environment variables with defaults (`.env.example`). Images on
     GHCR, `latest` tag by default.
+  - 2026-12-13: zones are no longer declared in `docker-compose.yml`.
+    The stack starts a fixed pool of four empty zone slots (`zone-1` to
+    `zone-4`), each with its own Dante name, IP and `/config` volume. A
+    slot becomes a zone in the GUI: name, channels, speakers and
+    levels. Adding a zone needs only the admin session and no extra
+    password; delete asks for the exact zone name. Every zone has its
+    own web address, and a combined (linked) zone has its own address
+    too, `<host>:<port>/g/<slug>`. Login: the zone app makes a
+    first-run password, prints it once in the log, and stores only
+    hashes in `/config/auth.json`. Every `/api` call except health and
+    the auth calls needs a session.

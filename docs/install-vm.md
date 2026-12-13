@@ -23,9 +23,10 @@ second, uses less memory than a VM, and passes the Dante NIC through
 with a macvlan interface. A VM is the safer choice when you want a full
 kernel boundary or your team already manages VM images.
 
-Docker stays the main way. The stack declares zones, IPs and speakers
-in one YAML, and the images are built for you. The VM/LXC install builds
-from source and runs one zone, so it is more work to set up.
+Docker stays the main way. The stack declares its zone slots, IPs and
+settings in one YAML, and the images are built for you. The VM/LXC
+install builds from source and runs one zone, so it is more work to set
+up.
 
 ## What you get
 
