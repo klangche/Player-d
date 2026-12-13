@@ -24,10 +24,10 @@ The data is the test build's mock data.
 
 | Version flag | Value |
 | ------------ | ----- |
-| `VERSION` | `0.2.0` |
+| `VERSION` | `0.3.0` |
 | Latest release tag | none yet |
 | Release images | none yet |
-| Beta images | `dev`, `0.2.0-beta.<n>` |
+| Beta images | `dev`, `0.3.0-beta.<n>` |
 
 | Feature | Flag | Note |
 | ------- | ---- | ---- |
@@ -35,10 +35,10 @@ The data is the test build's mock data.
 | Max, source, speaker levels in dB | Ready | Mock data, lost on reload. Zone max limits sources and speakers. |
 | Dante Rx patch table and rules | Ready | Saved in /config/dante.json in the zone app; nothing is sent to a device yet. |
 | Dante Tx (inputs into a zone) | Ready | Speaker mapped per Dante device; free zone grouping |
-| Zone structure editing | Ready | Name, Dante name, channels and speakers are saved in the zone app. YAML seeds the first start. |
+| Zone structure editing | Ready | Name, Dante name, channels and speakers are saved in /config/zone.json. The slot YAML holds the Dante name and IP; the GUI holds the rest. |
 | Zone groups (linked zones) | Ready | Any zones can link into a named combined zone. Saved in /config/groups.json in the zone app. |
-| Real health and version | Ready | Read from zone at /api/health. |
-| Login and first-run password | **Not built** | Step 4 (zone) and step 11 (main). |
+| Real health and version | Ready | Read from zone at /api/health. Health needs no login, so a monitor can check it. |
+| Login and first-run password | Ready | The first start makes a password and writes it once in the log. The hash and the sessions are in /config/auth.json. Every /api call needs a session. |
 | Dante discovery and pairing | **Not built** | Step 3 (zone) and step 8 (controller). |
 | Audio playback and transport | **Not built** | Steps 3 and 5 to 7. |
 | Round spectrum | **Not built** | Drawn in the browser; not the real audio signal. |
@@ -119,7 +119,7 @@ x-slot: &slot
       max-file: "3"
 
 # Image tag: `latest` follows the newest release. To pin a version or
-# run the beta, change `:latest` on the slot images (e.g. `:0.2.0`, `:dev`).
+# run the beta, change `:latest` on the slot images (e.g. `:0.3.0`, `:dev`).
 services:
   zone-1:
     <<: *slot
