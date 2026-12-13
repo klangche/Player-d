@@ -4,6 +4,10 @@
 //
 // Rx only: one patch row is one speaker.
 
+// The feature flags live in features.json so the README generator
+// (scripts/readme.mjs) reads the same list as the Settings card.
+import featureFlags from "./features.json";
+
 export type Layout = "stereo" | "mono-lr" | "mono-l" | "mono-r";
 export type SourceKind = "spotify" | "airplay" | "tidal" | "dante" | "all";
 
@@ -299,27 +303,4 @@ export interface FeatureStatus {
 }
 
 /** The status card in Settings. Keep it in step with the ! marks. */
-export const FEATURE_STATUS: FeatureStatus[] = [
-  { name: "Zones list and zone view", state: "works", note: "Mock data, in memory." },
-  {
-    name: "Max, source, speaker levels in dB",
-    state: "works",
-    note: "Mock data, lost on reload. Zone max limits sources and speakers.",
-  },
-  { name: "Dante Rx patch table and rules", state: "works", note: "Saved in /config/dante.json in the zone app; nothing is sent to a device yet." },
-  { name: "Dante Tx (inputs into a zone)", state: "works", note: "Speaker mapped per Dante device; free zone grouping" },
-  { name: "Zone structure editing", state: "works", note: "Name, Dante name, channels and speakers are saved in the zone app. YAML seeds the first start." },
-  { name: "Zone groups (linked zones)", state: "works", note: "Any zones can link into a named combined zone. Saved in /config/groups.json in the zone app." },
-  { name: "Real health and version", state: "works", note: "Read from zone at /api/health." },
-  { name: "Login and first-run password", state: "missing", note: "Step 4 (zone) and step 11 (main)." },
-  { name: "Dante discovery and pairing", state: "missing", note: "Step 3 (zone) and step 8 (controller)." },
-  { name: "Audio playback and transport", state: "missing", note: "Steps 3 and 5 to 7." },
-  {
-    name: "Round spectrum",
-    state: "missing",
-    note: "Drawn in the browser; not the real audio signal.",
-  },
-  { name: "Spotify, AirPlay, Tidal receivers", state: "missing", note: "Steps 5 to 7." },
-  { name: "License import", state: "missing", note: "Step 11." },
-  { name: "Service restart and logs", state: "missing", note: "Step 11." },
-];
+export const FEATURE_STATUS: FeatureStatus[] = featureFlags as FeatureStatus[];

@@ -17,16 +17,26 @@ Terms:
 Sonos-inspired: plain, content first. It takes the style
 only; no Sonos logo, fonts, icons or wording.
 
-- Typography: one sans family (Inter, self-hosted). Large titles
-  (28/34 px), body 15/16 px, tabular numbers for levels.
+- Typography: the system sans stack (SF Pro, Segoe UI, system-ui).
+  Titles 28/34 px, zone name 19 px, body 17 px, hints 14 px, tabular
+  numbers for levels. Weights 400, 550 and 650 carry hierarchy.
 - Color: a neutral light theme (white surfaces, near-black text) and a
-  dark theme (near-black surfaces). One accent color for active state
-  and sliders. Album art carries the color, not the chrome.
+  dark theme (near-black surfaces). One accent for active state,
+  primary buttons and level fill: `#b44118` on light, `#ff8a57` on
+  dark. Signal green `#1b7a4b` / `#57d68a` for a live speaker. Album
+  art carries the color, not the chrome.
+- Tokens: 4 px grid; radius 22 px cards, 14 px art, 10 px inputs;
+  44 px minimum touch target; motion 160 ms `cubic-bezier(0.2, 0.8,
+  0.2, 1)`; a 2 px accent focus ring on every control.
+- Signature: the zone card. Album art on the left, the zone name with
+  three moving bars when it plays, and one dB pill slider. The rest of
+  the interface stays quiet around it.
 - Surfaces: rounded cards (16 px radius), no borders, soft shadow in
   light mode, a subtle elevation step in dark mode. Spacing on a 4 px
   grid.
-- Controls: wide pill sliders with the value shown on drag, 44 px
-  minimum touch targets, and a large play/pause button.
+- Controls: wide pill sliders with a filled track and a dB pill that
+  shows the value, 44 px minimum touch targets, and a large centered
+  play/pause button.
 - Motion: 150-250 ms ease-out. No motion when the user sets
   `prefers-reduced-motion`.
 - Mobile-first: a single column at 390 px, two columns from 1024 px

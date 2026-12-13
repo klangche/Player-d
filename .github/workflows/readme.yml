@@ -1,0 +1,66 @@
+# Makes the README screenshot and keeps its version and feature flags
+# current. Runs on every push to dev or main, and by hand.
+#
+# The job builds the WebGUI, takes the screenshots with Playwright,
+# rewrites the generated block in README.md, and commits both back to the
+# same branch. The commit message has [skip ci], so it does not start the
+# image build again.
+name: README
+
+on:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: readme-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  readme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history and tags for the latest release tag.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install the WebGUI packages
+        working-directory: web
+        run: npm ci
+
+      - name: Install the screenshot browser
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+
+      - name: Build the WebGUI
+        working-directory: web
+        run: npm run build
+
+      - name: Take the screenshots
+        working-directory: web
+        run: npm run screenshots
+
+      - name: Write the README block
+        run: node scripts/readme.mjs
+
+      - name: Commit the result
+        run: |
+          git add README.md docs/images
+          if git diff --cached --quiet; then
+            echo "README and screenshots are current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Changed: update the README screenshot and version flags [skip ci]"
+          git push
