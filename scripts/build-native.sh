@@ -10,7 +10,7 @@
 #
 # Needs: git, a C and a Rust toolchain, autotools, pkg-config, and the dev
 # packages the workflow installs (alsa, ssl, avahi, soxr, popt, config, plist,
-# sodium, gcrypt, ffmpeg).
+# sodium, gcrypt, uuid, ffmpeg).
 set -eu
 
 version="${1:?usage: build-native.sh <version>}"

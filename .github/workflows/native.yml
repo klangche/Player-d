@@ -25,8 +25,8 @@ jobs:
             build-essential git pkg-config autoconf automake libtool \
             libasound2-dev libssl-dev libavahi-client-dev libsoxr-dev \
             libpopt-dev libconfig-dev libplist-dev libsodium-dev \
-            libgcrypt-dev libavutil-dev libavcodec-dev libavformat-dev \
-            libswresample-dev
+            libgcrypt-dev uuid-dev libavutil-dev libavcodec-dev \
+            libavformat-dev libswresample-dev
       - uses: actions/cache@v4
         with:
           path: |
