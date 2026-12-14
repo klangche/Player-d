@@ -1,192 +1,201 @@
-# Installing Player-d
+# Installing one zone on a VM or LXC container
 
-Player-d is a Docker stack. There are two supported ways to install it,
-both from the same file, [`docker-compose.yml`](../docker-compose.yml):
+Player-d runs one zone per Linux VM or LXC container. This guide
+installs one zone on a Debian or Ubuntu machine, VM or LXC container.
 
-For a Debian/Ubuntu VM or LXC container without Docker, see
-[install-vm.md](install-vm.md). Docker stays the main way for many
-zones on one host; the VM/LXC install is for one zone.
+## VM or LXC?
 
-1. Portainer stack (main way)
-2. Docker Compose
+| You want | Use |
+| -------- | --- |
+| The smallest footprint | LXC (one kernel, less memory) |
+| A known, isolated machine | A VM |
 
-The file declares images, volumes, folders, capabilities and settings.
-Zones are not declared in it: the stack starts four empty zone slots,
-and you name and set up each zone in its web page. The settings are
-plain values in the `x-settings` block at the top of the file; edit
-them there. There is no `.env` file and no Portainer environment
-variable to set. The README shows the same file. Nothing is set up on
-the host by hand.
+LXC starts in about a second and uses less memory than a VM. It passes
+the Dante NIC through with a macvlan interface. A VM is the safer choice
+when you want a full kernel boundary or your team already manages VM
+images.
+
+## What you get
+
+- The zone app and the React WebGUI on a local port.
+- Inferno, the virtual Dante soundcard.
+- Statime, the PTPv1 clock slave.
+- librespot (Spotify Connect), shairport-sync (AirPlay 2) and nqptp.
+- A systemd unit that starts the zone on boot.
 
 ## Requirements
 
-- Linux host with Docker Engine 24+ (Portainer 2.19+ for the Portainer
-  way).
-- A network interface on the Dante network. Gigabit is required for
+- Debian 12 (bookworm) or Ubuntu 24.04, amd64 or arm64.
+- Root access.
+- Network access while the installer runs. It builds from source.
+- One network interface on the Dante network. Gigabit is required for
   large channel counts.
-- Host networking: the stack uses `network_mode: host` for Dante audio,
-  the PTP clock and mDNS. Docker Desktop on Windows or macOS does not
-  provide this; use a Linux host or VM.
-- Host ports: with host networking every service binds its ports
-  directly on the host (web port, Dante, PTP, mDNS, Spotify, AirPlay).
-  Stop a PTP daemon on the host (for example `ptp4l`) before starting
-  the stack. An `avahi-daemon` on the host can stay running.
+- An account and hardware for live Spotify and AirPlay checks.
 
-## 1. Portainer stack
+One zone per VM or LXC container. Two zones need two machines, because
+each zone runs its own PTP clock and its own Dante device. The zone
+settings are in the web page, not in the install command.
 
-**From the web editor** (main way):
+## Quick demo (no Dante hardware)
 
-1. Stacks > Add stack, name `player-d`.
-2. Build method: Web editor. Paste the YAML from the README (or
-   `docker-compose.yml`).
-3. Edit the settings at the top. The usual one is `PLAYERD_DANTE_NIC`.
-4. Deploy the stack.
+This builds the app and the WebGUI only. The mixer logs a device error
+and retries, but the web page and the API work. Use it to look at the
+GUI on a laptop or VM.
 
-**Update:** Stacks > player-d > Update the stack, with "Re-pull image
-and redeploy" switched on. With the `latest` tag this moves to the
-newest release. Change settings the same way: edit the YAML in the
-editor, then Update the stack.
-
-**From the repository:** Build method: Repository, URL
-`https://github.com/klangche/Player-d`, reference `refs/heads/main`,
-compose path `docker-compose.yml`. This deploys the file with its
-default settings; to change a setting, use the web editor instead.
-
-## 2. Docker Compose
-
-```
-mkdir player-d && cd player-d
-curl -fsSLO https://raw.githubusercontent.com/klangche/Player-d/main/docker-compose.yml
-# edit the settings at the top of docker-compose.yml (optional)
-docker compose up -d
+```sh
+git clone https://github.com/klangche/Player-d
+cd Player-d
+sudo PLAYERD_COMPONENTS=app PLAYERD_NO_SYSTEMD=1 sh install/install-zone.sh
+sudo /usr/local/bin/player-d-zone-start
 ```
 
-**Update:** `docker compose pull && docker compose up -d`.
+Open `http://<host>:8080`. The first start prints the admin password in
+the log (`journalctl -u player-d-zone`, or the terminal when you start
+it by hand). Sign in with it and set your own password.
 
-## Test build (no Dante network)
+Check the API. Health needs no login; other calls need a session:
 
-Use this to click through the GUI on a laptop or VM that has no Dante
-interface. It builds every image from a checkout and runs the stack on
-bridge networking, with only the web port published:
-
+```sh
+curl -s http://127.0.0.1:8080/api/health
+curl -s -c /tmp/pd.jar -H 'Content-Type: application/json' \
+     -d '{"password":"<first-run password>"}' \
+     http://127.0.0.1:8080/api/auth/login
+curl -s -b /tmp/pd.jar http://127.0.0.1:8080/api/airplay
 ```
-docker compose -f docker-compose.yml -f docker-compose.test.yml up --build
+
+## Full install
+
+```sh
+git clone https://github.com/klangche/Player-d
+cd Player-d
+sudo PLAYERD_ZONE_NAME=Kitchen \
+     PLAYERD_DANTE_NAME=pd-kitchen \
+     PLAYERD_DANTE_NIC=eth0 \
+     PLAYERD_SPEAKERS="Ceiling L,Ceiling R,Sub" \
+     sh install/install-zone.sh
 ```
 
-The four slots answer on ports 8080 to 8083. Open `http://localhost:8080`
-(set `PLAYERD_TEST_PORT` if 8080 is taken; the other slots follow).
-The first start prints the admin password in the log
-(`docker compose logs zone-1`). Sign in with it and set your own
-password. A "!" on a control means that part is not built yet; click it
-for the reason. Settings > Test build status lists everything. Zones,
-levels and the patch table are mock data in memory, so they reset on
-reload and nothing reaches a Dante device.
+The installer:
 
-## First login
+1. Installs the system packages.
+2. Installs the .NET 8 SDK and Node.js 22 if they are missing.
+3. Installs Rust and builds Inferno, Statime, librespot,
+   shairport-sync and nqptp from pinned sources.
+4. Publishes the zone app and builds the WebGUI.
+5. Writes `/etc/asound.conf`, `/etc/player-d/statime.toml` and
+   `/etc/player-d/zone.env`.
+6. Installs and starts `player-d-zone.service`.
 
-The stack starts four empty zone slots. Each slot has its own IP on the
-Dante LAN and its own web page.
-
-1. Read the generated password in the `player-d-zone-1` log:
-   - Portainer: Containers > player-d-zone-1 > Logs.
-   - Compose: `docker compose logs zone-1`.
-2. Open the slot page at `http://192.168.10.11:8080` (or the IP you gave
-   slot 1). The Docker host cannot reach its own macvlan containers, so
-   open it from another machine on the LAN.
-3. Log in and set a new password. The generated password stops working.
-
-## Create a zone
-
-A zone is a slot with a name and speakers. Fill a free slot:
-
-1. Open a free slot page, for example `http://192.168.10.12:8080`.
-2. Go to Settings > Zone. Set the name, the Dante name, the channel
-   count and the speakers.
-3. Select Save zone.
-
-The zone keeps its settings in `/config/zone.json`. The slot number and
-IP stay in the YAML. Adding a zone needs only the admin session; it asks
-for no extra password. Delete is in the same card, and it asks you to
-type the zone name.
-
-A used slot is a zone. A free slot has the name `Zone` and no speakers.
-Repeat the steps for another free slot to add another zone.
-
-Lost password: set `PLAYERD_RESET_PASSWORD: "true"` in the YAML and
-redeploy. A new password is printed in the log; set it back to
-`"false"` after logging in. While `true`, every start (including a host
-reboot) prints a new password and the previous one stops working.
-
-Sessions last 30 days and survive a restart. The password hash and the
-session hashes are in `/config/auth.json`. Every `/api` call except
-`/api/health` and the login calls needs a session. `PLAYERD_ADMIN_PASSWORD`
-sets the first password instead of a generated one; use it only for
-automated tests, because the value is then in the YAML.
+The build takes a while. The sources are cached in `/tmp/player-d-build`,
+so a second run is faster.
 
 ## Settings
 
-All in the `x-settings` block at the top of the YAML. Every service gets
-the same values.
+Set these as environment variables before you run the installer.
 
-| Setting                  | Default    | Meaning                                      |
-| ------------------------ | ---------- | -------------------------------------------- |
-| `PLAYERD_HTTP_PORT`      | `"8080"`   | Web GUI port                                 |
-| `PLAYERD_HOSTNAME`       | `player-d` | mDNS name: `<zone>.<PLAYERD_HOSTNAME>.local` |
-| `PLAYERD_DANTE_NIC`      | `eth0`     | Interface on the Dante network               |
-| `PLAYERD_SAMPLE_RATE`    | `"48000"`  | `"48000"` or `"96000"`                       |
-| `PLAYERD_INPUTS`         | `"2"`      | Dante input channels into each zone (1 to 256) |
-| `PLAYERD_LICENSE`        | `""`       | Optional license key text                    |
-| `PLAYERD_RESET_PASSWORD` | `"false"`  | `"true"` prints a new admin password on start |
-| `TZ`                     | `Etc/UTC`  | Time zone for logs                           |
+| Setting              | Default      | Meaning                                  |
+| -------------------- | ------------ | ---------------------------------------- |
+| `PLAYERD_ZONE_NAME`  | `Zone`       | Name in the web page and in Spotify/AirPlay |
+| `PLAYERD_DANTE_NAME` | `pd-zone`    | Dante device name                        |
+| `PLAYERD_CHANNELS`   | `2`          | Speaker output channels (TX)             |
+| `PLAYERD_SPEAKERS`   | `Main`       | Comma-separated speaker names            |
+| `PLAYERD_INPUTS`     | `2`          | Dante input channels (RX)                |
+| `PLAYERD_SAMPLE_RATE`| `48000`      | `48000` or `96000`                       |
+| `PLAYERD_DANTE_NIC`  | `eth0`       | Interface on the Dante network           |
+| `PLAYERD_HTTP_PORT`  | `8080`       | Web page port                            |
+| `PLAYERD_PREFIX`     | `/opt/player-d` | App install folder                    |
+| `PLAYERD_CONFIG_DIR` | `/config`    | Zone settings and state                  |
+| `PLAYERD_COMPONENTS` | `all`        | `all` or `app` (demo)                    |
+| `PLAYERD_NO_SYSTEMD` | `0`          | `1` skips the systemd unit               |
 
-Keep numbers and `true`/`false` in quotes.
+The values are saved in `/etc/player-d/zone.env`. To change a setting
+later, edit that file and run `systemctl restart player-d-zone`.
 
-Two more settings are elsewhere in the file:
+## VM setup
 
-- Image tag: `:latest` on each slot `image:` line. Change all
-  of them to pin a version (for example `:0.3.0`) or to `:dev` for the
-  newest beta build from the `dev` branch.
-- Data location: `zone-1-data:/config` uses a named volume. For a host
-  folder, replace it with an absolute path, for example
-  `/opt/player-d/zone-1:/config`.
+1. Install Debian 12 or Ubuntu 24.04.
+2. Give the VM a network interface on the Dante network.
+3. Install git and clone the repository.
+4. Run the installer as shown above.
 
-The network values (port, host name, Dante NIC, sample rate) are set
-only in the YAML. Settings > Network shows them read-only; change them
-in the YAML and redeploy.
+The VM must use the Dante interface directly. Bridged networking is
+fine. NAT is not, because Dante uses multicast and PTP.
 
-## Images
+## LXC setup
 
-The images are on GHCR (`ghcr.io/klangche/player-d-*`) for `amd64` and
-`arm64`. Tags:
+Create a Debian container and give it the Dante NIC.
 
-| Tag                  | Published by                         |
-| -------------------- | ------------------------------------ |
-| `latest`, `<version>` | Release workflow, from `main`       |
-| `dev`, `<version>-beta.<n>` | Every merge into `dev`        |
+```sh
+sudo apt install lxc
+sudo lxc-create -n player-d -t download -- -d debian -r bookworm -a amd64
+```
 
-GHCR makes a new package private. Either set each of the five packages
-to public (GitHub > Packages > package > Package settings > Change
-visibility), or add `ghcr.io` as a registry in Portainer (Registries >
-Add registry > Custom, with a GitHub token that has `read:packages`).
+Edit `/var/lib/lxc/player-d/config`:
+
+```ini
+# Keep the capabilities that PTP and real-time audio need.
+lxc.cap.drop =
+
+# One macvlan interface on the Dante network.
+lxc.net.0.type = macvlan
+lxc.net.0.macvlan.mode = bridge
+lxc.net.0.link = eth0
+lxc.net.0.flags = up
+lxc.net.0.ipv4.address = 192.168.10.20/24
+lxc.net.0.ipv4.gateway = 192.168.10.1
+```
+
+Start the container, enter it, and run the installer:
+
+```sh
+sudo lxc-start -n player-d
+sudo lxc-attach -n player-d
+apt-get update && apt-get install -y git
+git clone https://github.com/klangche/Player-d
+cd Player-d
+sh install/install-zone.sh
+```
+
+The web page is at `http://192.168.10.20:8080` from another machine on
+that LAN. A macvlan interface cannot reach its own host.
+
+If the container uses a bridge for management, add a second interface
+for Dante. Keep the Dante interface on a macvlan or physical link.
+
+## First start and checks
+
+```sh
+systemctl status player-d-zone
+curl -s http://127.0.0.1:8080/api/health
+curl -s http://127.0.0.1:8080/api/mixer
+curl -s http://127.0.0.1:8080/api/airplay
+journalctl -u player-d-zone -f
+```
+
+Then open the web page and the Dante controller.
+
+## Update
+
+```sh
+cd Player-d
+git pull
+sudo sh install/install-zone.sh
+```
+
+The installer keeps `/config` and `/etc/player-d/zone.env`.
 
 ## Data and secrets
 
-- All persistent data lives in one location, mounted at `/config` in
-  each zone: configuration, the password hash and the license. Back up
-  that volume or folder.
-- No secret is needed to start. The admin password is generated on the
-  first start and only its hash is stored.
-- The license key is entered either in Settings or as `PLAYERD_LICENSE`
-  in the YAML. A key in the YAML is stored by Portainer as part of the
-  stack; leave it empty and use Settings if that is a concern.
+- Zone settings and state live in `/config` (`zone.json`, `dante.json`,
+  `groups.json`, `mixer.json`). Back up that folder.
+- No secret is needed to start. The app generates the admin password on
+  the first start.
+- A license key is entered in Settings, not in this file.
 
-## Services
+## Limits
 
-| Service   | Image                               | Role                                        |
-| --------- | ----------------------------------- | ------------------------------------------- |
-| `zone-1` to `zone-4` | `ghcr.io/klangche/player-d-zone`    | One empty zone slot per service: web page, API, mixer. Name it in its page. |
-
-To add a fifth slot, copy the `zone-4` block in the YAML, change the
-number, the Dante name and the IP, and add its volume. Each zone runs
-its own receivers in later steps. A source turned off in Settings stays
-idle; its container keeps running.
+- One zone per VM or LXC container.
+- Live Dante, Spotify and AirPlay playback need hardware and accounts.
+  These checks were not run.
+- The LXC capability and macvlan settings are a starting point. Adjust
+  them to your network.

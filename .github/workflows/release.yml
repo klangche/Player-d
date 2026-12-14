@@ -1,6 +1,5 @@
-# Owner-run release from main: publishes `<version>` and `latest`
-# images, tags `v<version>` and creates the GitHub release. The version
-# is read from the VERSION file.
+# Owner-run release from main: tags `v<version>` and creates the
+# GitHub release. The version is read from the VERSION file.
 name: Release
 
 on:
@@ -31,19 +30,11 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-  build:
-    needs: version
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/build.yml
-    with:
-      push: true
-      version: ${{ needs.version.outputs.version }}
-      tags: ${{ needs.version.outputs.version }},latest
+  test:
+    uses: ./.github/workflows/test.yml
 
   release:
-    needs: [version, build]
+    needs: [version, test]
     runs-on: ubuntu-latest
     permissions:
       contents: write

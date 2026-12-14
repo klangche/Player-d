@@ -2,7 +2,7 @@ using PlayerD.Zone;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Build configuration from docker-compose YAML env vars (step 2 seed).
+// Build configuration from environment variables (step 2 seed).
 var seed = ZoneSettings.From(
     builder.Configuration["PLAYERD_ZONE_NAME"],
     builder.Configuration["PLAYERD_DANTE_NAME"],

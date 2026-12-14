@@ -18,7 +18,7 @@
   {
     "name": "Zone structure editing",
     "state": "works",
-    "note": "Name, Dante name, channels and speakers are saved in /config/zone.json. The slot YAML holds the Dante name and IP; the GUI holds the rest."
+    "note": "Name, Dante name, channels and speakers are saved in /config/zone.json. The zone env file holds the Dante name and IP; the GUI holds the rest."
   },
   {
     "name": "Zone groups (linked zones)",

@@ -61,7 +61,7 @@ export function Login({
           <>
             The first start makes a password and writes it once in the zone log. The first sign-in asks you to set your
             own password.{" "}
-            <Bang reason="The first-run password is in the container log: docker compose logs zone-1, or journalctl -u player-d-zone." />
+            <Bang reason="The first-run password is in the service log: journalctl -u player-d-zone." />
           </>
         ) : (
           <>

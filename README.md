@@ -1,10 +1,10 @@
 # Player-d
 
 Player-d is a multi-room audio system for Dante speakers, in the spirit
-of Sonos. It runs as a Docker Compose stack on a Linux host: a virtual
+of Sonos. It runs as one zone per Linux VM or LXC container: a virtual
 Dante soundcard, a mixer per zone, a built-in Dante controller, and
-Spotify Connect, AirPlay and Tidal Connect per zone. Everything is
-controlled from a web interface.
+Spotify Connect and AirPlay per zone. Everything is controlled from a
+web interface.
 
 Intended use: showrooms, stores and homes.
 
@@ -26,8 +26,6 @@ The data is the test build's mock data.
 | ------------ | ----- |
 | `VERSION` | `0.3.0` |
 | Latest release tag | none yet |
-| Release images | none yet |
-| Beta images | `dev`, `0.3.0-beta.<n>` |
 
 | Feature | Flag | Note |
 | ------- | ---- | ---- |
@@ -35,7 +33,7 @@ The data is the test build's mock data.
 | Max, source, speaker levels in dB | Ready | Mock data, lost on reload. Zone max limits sources and speakers. |
 | Dante Rx patch table and rules | Ready | Saved in /config/dante.json in the zone app; nothing is sent to a device yet. |
 | Dante Tx (inputs into a zone) | Ready | Speaker mapped per Dante device; free zone grouping |
-| Zone structure editing | Ready | Name, Dante name, channels and speakers are saved in /config/zone.json. The slot YAML holds the Dante name and IP; the GUI holds the rest. |
+| Zone structure editing | Ready | Name, Dante name, channels and speakers are saved in /config/zone.json. The zone env file holds the Dante name and IP; the GUI holds the rest. |
 | Zone groups (linked zones) | Ready | Any zones can link into a named combined zone. Saved in /config/groups.json in the zone app. |
 | Real health and version | Ready | Read from zone at /api/health. Health needs no login, so a monitor can check it. |
 | Login and first-run password | Ready | The first start makes a password and writes it once in the log. The hash and the sessions are in /config/auth.json. Every /api call needs a session. |
@@ -56,10 +54,10 @@ The data is the test build's mock data.
   a level per speaker (speakers can be different models and sizes) and
   a master level
 - "All zones": a built-in zone that plays to every zone at once
-- Per zone: a Spotify Connect device, an AirPlay target and a Tidal
-  Connect target, named after the zone
-- Own web address per zone: each zone slot answers on its own IP and
-  port, and a zone is also at `<host>:<port>/z/<zone>`. A combined
+- Per zone: a Spotify Connect device and an AirPlay target, named after
+  the zone. Tidal Connect is not in v1; Tidal users can use AirPlay.
+- Own web address per zone: each zone answers on its own IP and port,
+  and a zone is also at `<host>:<port>/z/<zone>`. A combined
   (linked) zone has its own address, `<host>:<port>/g/<slug>`. mDNS
   names (`<zone>.player-d.local`) come with the main app.
 - Login: every installation generates a unique password, printed once in
@@ -68,202 +66,48 @@ The data is the test build's mock data.
 
 ## Install
 
-One YAML for both Portainer and Docker Compose. Edit the settings at
-the top of the file (usually only `PLAYERD_DANTE_NIC`), then deploy.
-The same file is [`docker-compose.yml`](docker-compose.yml) in this
-repository. Details: [docs/install.md](docs/install.md).
+Player-d now runs one zone per Linux VM or LXC container. There is no
+Docker stack. Install one zone with the installer:
 
-**Portainer:** Stacks > Add stack, name `player-d`, Build method: Web
-editor, paste the YAML below, Deploy the stack.
-
-**Docker Compose:** save the YAML below as `docker-compose.yml`, then
-`docker compose up -d`.
-
-<!-- compose:start -->
-```yaml
-# Player-d stack: one file for Portainer (Stacks > Add stack > Web
-# editor) and Docker Compose (`docker compose up -d`).
-# Change the settings below, then deploy. Nothing else is needed.
-#
-# Zones are not set in this file. The stack starts a fixed pool of empty
-# zone slots. Open a slot's page, give it a name and its speakers, and it
-# is a zone. All of that is done in the web page.
-#
-# A slot is one container with its own Dante device and its own IP, so
-# Dante sees one device per zone. To add a slot, copy a slot block,
-# change its number and give it a free IP.
-
-name: player-d
-
-# Settings, shared by every slot.
-x-settings: &settings
-  PLAYERD_HTTP_PORT: "8080"     # Web page port inside the container
-  PLAYERD_HOSTNAME: player-d    # mDNS: <zone>.player-d.local
-  PLAYERD_SAMPLE_RATE: "48000"  # 48000 or 96000
-  PLAYERD_INPUTS: "2"           # Dante input channels into the zone
-  PLAYERD_LICENSE: ""           # optional; can also be imported in Settings
-  PLAYERD_RESET_PASSWORD: "false"  # true: new admin password in the log on every start
-  TZ: Etc/UTC
-
-# One slot = one empty zone. The name, speakers, channels and levels
-# come from the web page and live in /config, not in this file.
-x-slot: &slot
-  restart: unless-stopped
-  image: ghcr.io/klangche/player-d-zone:latest
-  environment: *settings
-  cap_add:
-    - NET_ADMIN   # PTP and multicast on the Dante network
-    - SYS_NICE    # real-time scheduling for audio threads
-  logging:
-    driver: json-file
-    options:
-      max-size: 10m
-      max-file: "3"
-
-# Image tag: `latest` follows the newest release. To pin a version or
-# run the beta, change `:latest` on the slot images (e.g. `:0.3.0`, `:dev`).
-services:
-  zone-1:
-    <<: *slot
-    container_name: player-d-zone-1
-    environment:
-      <<: *settings
-      # The Dante name is the slot's network identity. Change it here
-      # only if it clashes with another device.
-      PLAYERD_DANTE_NAME: pd-zone-1
-    networks:
-      dante-lan:
-        ipv4_address: 192.168.10.11
-    volumes:
-      # Zone settings, password hash and license. For a host folder
-      # instead of a named volume, use e.g. `/opt/player-d/zone-1:/config`.
-      - zone-1-data:/config
-
-  zone-2:
-    <<: *slot
-    container_name: player-d-zone-2
-    environment:
-      <<: *settings
-      PLAYERD_DANTE_NAME: pd-zone-2
-    networks:
-      dante-lan:
-        ipv4_address: 192.168.10.12
-    volumes:
-      - zone-2-data:/config
-
-  zone-3:
-    <<: *slot
-    container_name: player-d-zone-3
-    environment:
-      <<: *settings
-      PLAYERD_DANTE_NAME: pd-zone-3
-    networks:
-      dante-lan:
-        ipv4_address: 192.168.10.13
-    volumes:
-      - zone-3-data:/config
-
-  zone-4:
-    <<: *slot
-    container_name: player-d-zone-4
-    environment:
-      <<: *settings
-      PLAYERD_DANTE_NAME: pd-zone-4
-    networks:
-      dante-lan:
-        ipv4_address: 192.168.10.14
-    volumes:
-      - zone-4-data:/config
-
-# The Dante LAN. Edit `parent` to the interface on the Dante network
-# and the subnet, gateway and slot IPs to your network. Note: the
-# Docker host itself cannot reach macvlan containers; other machines
-# on the LAN can.
-networks:
-  dante-lan:
-    driver: macvlan
-    driver_opts:
-      parent: eth0
-    ipam:
-      config:
-        - subnet: 192.168.10.0/24
-          gateway: 192.168.10.1
-
-volumes:
-  zone-1-data:
-  zone-2-data:
-  zone-3-data:
-  zone-4-data:
 ```
-<!-- compose:end -->
+git clone https://github.com/klangche/Player-d
+cd Player-d
+sudo sh install/install-zone.sh
+```
 
-The stack starts four empty zone slots. Each slot has its own IP and
-its own web page.
+Details: [docs/install.md](docs/install.md) (VM and LXC setup, settings,
+checks, update).
 
-First login: read the generated password in the `player-d-zone-1` log
-(Portainer: Containers > player-d-zone-1 > Logs; Compose:
-`docker compose logs zone-1`), open `http://192.168.10.11:8080` (the IP
-you gave slot 1), and set a new password. The Docker host cannot reach
-its own macvlan containers, so open the page from another machine on
-the LAN.
-
-Create a zone: open a free slot page, go to Settings > Zone, set the
-name, speakers and channels, then select Save zone. It needs only the
-admin session, no extra password. To add a fifth slot, copy the `zone-4`
-block in the YAML and change its number, Dante name and IP.
-
-Update: Portainer: Stacks > player-d > Update the stack, with "Re-pull
-image and redeploy" on. Compose: `docker compose pull && docker compose
-up -d`.
-
-Images are published to GHCR by GitHub Actions: `latest` and `<version>`
-by the release workflow on `main`, beta builds as `dev` and
-`<version>-beta.<n>` on every merge into `dev`. Until the first release,
-change `:latest` to `:dev` on the slot images.
-
-No Docker? Install one zone on a Debian/Ubuntu VM or LXC container:
-[docs/install-vm.md](docs/install-vm.md).
+One zone per machine. Add a zone by creating another VM or LXC
+container and running the installer again.
 
 ## Usage
 
 1. Open the Dante controller and patch speakers into zones.
 2. Open a zone: pick a source, set the master level and each speaker's
    level.
-3. Play from the Spotify, AirPlay or Tidal app to the zone's name.
+3. Play from the Spotify or AirPlay app to the zone's name.
 
 ## Platforms
 
-- Docker on Linux (host networking is required for Dante, PTP and mDNS)
-- One zone per Linux VM or LXC container (non-Docker install): [docs/install-vm.md](docs/install-vm.md)
+- One zone per Linux VM or LXC container: [docs/install.md](docs/install.md)
+- Debian 12 or Ubuntu 24.04, amd64 or arm64
 
 ## Development
 
 - `core`: C#/.NET 8 (API, mixer, Dante controller, auth, license)
 - WebGUI: TypeScript (React), served by `core`
-- Backends, one container each: `dante`, `spotify` (librespot),
-  `airplay` (shairport-sync), `tidal`. Until their steps land they are
-  placeholder images (`services/placeholder`) that idle.
+- Zone app: C#/.NET 8, React WebGUI served by the zone app.
 
 Build and test:
 
 ```
-dotnet test core/PlayerD.sln
+dotnet test zone/tests/PlayerD.Zone.Tests/PlayerD.Zone.Tests.csproj
 cd web && npm ci && npm test && npm run build
-docker build -f core/Dockerfile -t player-d-core .
-scripts/check-readme-compose.sh
 ```
 
-Test the whole stack without a Dante network (the WebGUI is a mock and
-marks unbuilt features with "!"):
-
-```
-docker compose -f docker-compose.yml -f docker-compose.test.yml up --build
-```
-
-The YAML in the README must equal `docker-compose.yml`; CI checks it.
-
-Local GUI development: run `core` (`dotnet run --project
-core/src/PlayerD.Core`) and `npm run dev` in `web`; Vite proxies `/api`
+Local GUI development: run the zone app (`dotnet run --project
+zone/src/PlayerD.Zone`) and `npm run dev` in `web`; Vite proxies `/api`
 to port 8080.
 
 Releases: `VERSION` holds the next version; betas from `dev` are

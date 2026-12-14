@@ -1,6 +1,5 @@
 # Pull requests: test and build, push nothing.
-# Push to dev: publish beta images (`<version>-beta.<run>` and `dev`)
-# and a GitHub pre-release.
+# Push to dev: publish a GitHub pre-release (`<version>-beta.<run>`).
 name: CI
 
 on:
@@ -27,20 +26,12 @@ jobs:
       - id: v
         run: echo "beta=$(cat VERSION)-beta.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
-  build:
-    needs: version
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/build.yml
-    with:
-      push: ${{ github.event_name == 'push' }}
-      version: ${{ needs.version.outputs.beta }}
-      tags: ${{ needs.version.outputs.beta }},dev
+  test:
+    uses: ./.github/workflows/test.yml
 
   prerelease:
     if: github.event_name == 'push'
-    needs: [version, build]
+    needs: [version, test]
     runs-on: ubuntu-latest
     permissions:
       contents: write

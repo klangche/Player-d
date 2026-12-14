@@ -4,7 +4,7 @@
 # The job builds the WebGUI, takes the screenshots with Playwright,
 # rewrites the generated block in README.md, and commits both back to the
 # same branch. The commit message has [skip ci], so it does not start the
-# image build again.
+# build again.
 name: README
 
 on:

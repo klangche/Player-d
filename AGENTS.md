@@ -347,21 +347,22 @@ Use for company projects, internal communication, plans, decisions, documentatio
 Filled in by the setup pull request. Changed only by the owner.
 
 - Branch protection: none
-- Goal: Player-d: a Sonos replacement for Dante speakers. A Docker
-  Compose stack with a virtual Dante soundcard (up to 256 x 256
-  channels), a mixer per zone, a built-in Dante controller to patch
-  speakers into zones, and Spotify Connect, AirPlay and Tidal Connect
-  per zone. A built-in "All zones" zone plays to every zone. Every zone
-  has its own mixer with a level per source, per speaker and a master
-  level, and its own web address. A Sonos-inspired WebGUI controls
-  everything. For showrooms, stores and homes; sold as a lifetime
-  license per company with unlimited use.
-- Users and platforms: showroom, store and home users; Docker on a Linux
-  host (host networking for Dante, PTP and mDNS). No native Windows app.
+- Goal: Player-d: a Sonos replacement for Dante speakers. One zone per
+  Linux VM or LXC container with a virtual Dante soundcard (up to 256 x
+  256 channels), a mixer per zone, a built-in Dante controller to patch
+  speakers into zones, and Spotify Connect and AirPlay per zone. A
+  built-in "All zones" zone plays to every zone. Every zone has its own
+  mixer with a level per source, per speaker and a master level, and its
+  own web address. A Sonos-inspired WebGUI controls everything. For
+  showrooms, stores and homes; sold as a lifetime license per company
+  with unlimited use.
+- Users and platforms: showroom, store and home users; one zone per Linux
+  VM or LXC container (Debian 12 or Ubuntu 24.04). No native Windows app.
 - Repository structure: one repository: all stack services in it.
-- Stack: C#/.NET 8 `core` service (API, mixer, Dante controller, auth,
-  license); TypeScript (React) WebGUI served by `core`; one container
-  per backend (`dante`, `spotify`, `airplay`, `tidal`).
+- Stack: C#/.NET 8 zone app (API, mixer, Dante controller, auth,
+  license); TypeScript (React) WebGUI served by the zone app; native
+  components (Inferno, Statime, librespot, shairport-sync, nqptp) built
+  by the installer.
 - Decisions:
   - 2026-11-05: v1 setup. Sources: Spotify Connect, Tidal, local files,
     external Dante. Open source components only. License: TBD.
@@ -380,11 +381,15 @@ Filled in by the setup pull request. Changed only by the owner.
     environment variables with defaults (`.env.example`). Images on
     GHCR, `latest` tag by default.
   - 2026-12-13: zones are no longer declared in `docker-compose.yml`.
-    The stack starts a fixed pool of four empty zone slots (`zone-1` to
-    `zone-4`), each with its own Dante name, IP and `/config` volume. A
-    slot becomes a zone in the GUI: name, channels, speakers and
-    levels. Adding a zone needs only the admin session and no extra
-    password; delete asks for the exact zone name. Every zone has its
+  - 2026-12-14: Docker is dropped as a product. Player-d is VM first,
+    LXC second; Docker may return later as a developer tool. There is no
+    Docker stack, no compose file and no zone image. Install is one zone
+    per VM or LXC container via `install/install-zone.sh`.
+    One zone app serves one zone. The Dante name, NIC and channel count
+    come from `/etc/player-d/zone.env`; the zone name, speakers and
+    levels from the GUI. Adding a zone means one more VM or LXC
+    container, not a free slot. Delete asks for the exact zone name.
+    Every zone has its
     own web address, and a combined (linked) zone has its own address
     too, `<host>:<port>/g/<slug>`. Login: the zone app makes a
     first-run password, prints it once in the log, and stores only
