@@ -207,6 +207,12 @@ export function Settings() {
               {store.groupsLive === true ? ", saved in /config/groups.json" : store.groupsLive === false ? ", mock only" : ", checking…"}
             </dd>
           </div>
+          <div>
+            <dt>Zone levels and active source</dt>
+            <dd>
+              {store.levelsLive === true ? "saved in /config/levels.json" : store.levelsLive === false ? "mock only" : "checking…"}
+            </dd>
+          </div>
         </dl>
         <div className="settings-row">
           <span>Restart services</span>

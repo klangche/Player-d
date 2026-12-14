@@ -28,6 +28,10 @@ var groupStore = new GroupStore(groupsFile);
 var mixerFile = builder.Configuration["PLAYERD_MIXER_FILE"] ?? "/config/mixer.json";
 var mixerStore = new MixerStore(mixerFile);
 
+// WebGUI zone levels and active source on /config/levels.json.
+var levelsFile = builder.Configuration["PLAYERD_LEVELS_FILE"] ?? "/config/levels.json";
+var levelsStore = new LevelsStore(levelsFile);
+
 // Admin password hash and web sessions on the named volume /config/auth.json.
 // The first start makes a password and prints it to the log once.
 var authFile = builder.Configuration["PLAYERD_AUTH_FILE"] ?? "/config/auth.json";
@@ -262,6 +266,14 @@ app.MapGet("/api/mixer", () => Results.Ok(new
 
 // PUT /api/mixer – replace the levels; the audio path reads them next block.
 app.MapPut("/api/mixer", (MixerState state) => Results.Ok(mixerStore.Replace(state)));
+
+// ---- WebGUI zone levels ----
+
+// GET /api/levels – the saved levels and active source per zone.
+app.MapGet("/api/levels", () => Results.Ok(levelsStore.Current));
+
+// PUT /api/levels – replace the levels; a reload reads them back.
+app.MapPut("/api/levels", (LevelsState state) => Results.Ok(levelsStore.Replace(state)));
 
 // ---- Spotify Connect endpoints ----
 

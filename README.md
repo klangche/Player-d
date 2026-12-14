@@ -29,8 +29,8 @@ The data is the test build's mock data.
 
 | Feature | Flag | Note |
 | ------- | ---- | ---- |
-| Zones list and zone view | Ready | Mock data, in memory. |
-| Max, source, speaker levels in dB | Ready | Mock data, lost on reload. Zone max limits sources and speakers. |
+| Zones list and zone view | Ready | Mock list; the levels and the active source save in the zone app. |
+| Max, source, speaker levels in dB | Ready | Saved in /config/levels.json in the zone app, with the active source. Zone max limits sources and speakers. |
 | Dante Rx patch table and rules | Ready | Saved in /config/dante.json in the zone app; nothing is sent to a device yet. |
 | Dante Tx (inputs into a zone) | Ready | Speaker mapped per Dante device; free zone grouping |
 | Zone structure editing | Ready | Name, Dante name, channels and speakers are saved in /config/zone.json. The zone env file holds the Dante name and IP; the GUI holds the rest. |
