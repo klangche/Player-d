@@ -13,7 +13,10 @@ builds Inferno, Statime, librespot, shairport-sync and nqptp for amd64
 and arm64, each on a runner of its own architecture, and attaches the
 files to the beta pre-release and the release, so removing the image
 keeps a native build and the arm64 target in the install guide has
-binaries too.
+binaries too. On pull requests the native build runs only when
+`.github/workflows/native.yml`, `scripts/build-native.sh` or
+`scripts/native-refs.sh` changes, because the private repository pays for
+the minutes; pushes to dev and releases always build it.
 The pinned refs are in `scripts/native-refs.sh`, shared by the installer
 and CI. The README version block no longer lists release and beta
 images. The README, install guide, GUI
