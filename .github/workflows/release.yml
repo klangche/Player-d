@@ -48,7 +48,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: native-amd64
+          pattern: native-*
+          merge-multiple: true
           path: assets
       - env:
           GH_TOKEN: ${{ github.token }}

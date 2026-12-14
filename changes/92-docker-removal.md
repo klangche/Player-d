@@ -10,13 +10,15 @@ job only: the zone image job and its `version`, `tags` and `push`
 inputs are gone, and `build.yml` is now `test.yml`, so the beta and
 release workflows no longer ask for image tags. A new `native.yml` job
 builds Inferno, Statime, librespot, shairport-sync and nqptp for amd64
-with `scripts/build-native.sh` and attaches the files to the beta
-pre-release and the release, so removing the image keeps a native build.
+and arm64, each on a runner of its own architecture, and attaches the
+files to the beta pre-release and the release, so removing the image
+keeps a native build and the arm64 target in the install guide has
+binaries too.
 The pinned refs are in `scripts/native-refs.sh`, shared by the installer
 and CI. The README version block no longer lists release and beta
 images. The README, install guide, GUI
-specification, `AGENTS.md` and the new `docs/plan-v0.4.md` describe the
-VM and LXC install only.
+specification and `AGENTS.md` describe the VM and LXC install only. The
+v0.4 plan document is in its own pull request.
 
 Breaking: yes. The Docker stack, compose files and the zone image are
 gone. A Docker install must move to one zone per VM or LXC container

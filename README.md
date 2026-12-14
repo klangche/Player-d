@@ -111,8 +111,8 @@ zone/src/PlayerD.Zone`) and `npm run dev` in `web`; Vite proxies `/api`
 to port 8080.
 
 Native components: CI builds Inferno, Statime, librespot, shairport-sync
-and nqptp for amd64 with `scripts/build-native.sh <version>`. The files
-are release assets, named `<name>-<version>-amd64`.
+and nqptp for amd64 and arm64 with `scripts/build-native.sh <version>`.
+The files are release assets, named `<name>-<version>-<arch>`.
 
 Releases: `VERSION` holds the next version; betas from `dev` are
 `<VERSION>-beta.<n>`. To release, merge `dev` into `main` and run the

@@ -1,12 +1,15 @@
 #!/bin/sh
-# Build the native audio components for a release. CI runs this for amd64 and
-# attaches the files to the GitHub release; it also works on a local machine.
+# Build the native audio components for a release. CI runs this on amd64 and
+# arm64 runners and attaches the files to the GitHub release; it also works on
+# a local machine. The components are built for the machine that runs the
+# script, so $PLATFORM (or `uname -m`) picks the file name suffix.
 #
 #   scripts/build-native.sh 0.3.0
+#   PLATFORM=arm64 scripts/build-native.sh 0.3.0
 #
 # Output: $OUT_DIR (default dist/native), named
-# <name>-<version>-amd64[.so]. The refs come from scripts/native-refs.sh, the
-# same file the installer uses.
+# <name>-<version>-<amd64|arm64>[.so]. The refs come from
+# scripts/native-refs.sh, the same file the installer uses.
 #
 # Needs: git, a C and a Rust toolchain, autotools, pkg-config, and the dev
 # packages the workflow installs (alsa, ssl, avahi, soxr, popt, config, plist,
@@ -16,7 +19,12 @@ set -eu
 version="${1:?usage: build-native.sh <version>}"
 out="${OUT_DIR:-dist/native}"
 work="${WORK_DIR:-/tmp/player-d-native}"
-platform=amd64
+
+case "${PLATFORM:-$(uname -m)}" in
+    x86_64|amd64) platform=amd64 ;;
+    aarch64|arm64) platform=arm64 ;;
+    *) echo "error: unsupported platform ${PLATFORM:-$(uname -m)}" >&2; exit 1 ;;
+esac
 
 . "$(cd "$(dirname "$0")" && pwd)/native-refs.sh"
 
