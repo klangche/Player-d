@@ -37,12 +37,6 @@ PLAYERD_DANTE_NIC="${PLAYERD_DANTE_NIC:-eth0}"
 PLAYERD_COMPONENTS="${PLAYERD_COMPONENTS:-all}"
 PLAYERD_NO_SYSTEMD="${PLAYERD_NO_SYSTEMD:-0}"
 
-# Same pinned sources as zone/Dockerfile.
-INFERNO_REF=9767558e0905c9e9c960f5a60e050fbdc38300b7
-STATIME_REF=244f20a56c173b1881f2e5e83652bb8b8209b2ab
-LIBRESPOT_REF=v0.8.0
-SHAIRPORT_REF=4.3.5
-NQPTP_REF=1.2.9
 
 log() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -55,6 +49,9 @@ case "$PLAYERD_COMPONENTS" in
 esac
 
 src_root="$(cd "$(dirname "$0")/.." && pwd)"
+
+# Pinned sources for the native components, shared with CI.
+. "$src_root/scripts/native-refs.sh"
 work=/tmp/player-d-build
 app_dir="$PLAYERD_PREFIX/app"
 multiarch="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo "$(uname -m)-linux-gnu")"

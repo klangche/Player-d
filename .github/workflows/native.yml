@@ -1,0 +1,56 @@
+# Reusable: build the native components (Inferno, Statime, librespot,
+# shairport-sync, nqptp) for amd64 and arm64 and keep them as build
+# artifacts. The beta pre-release and the release attach them as release
+# assets. Each architecture builds on a runner of its own architecture, so no
+# cross-compilation is needed. The refs come from scripts/native-refs.sh, the
+# same file the installer uses.
+name: Native components
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version put into the file names
+        type: string
+        required: true
+
+jobs:
+  native:
+    name: Native components (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      # One architecture failing must not hide the result of the other.
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential git pkg-config autoconf automake libtool \
+            libasound2-dev libssl-dev libavahi-client-dev libsoxr-dev \
+            libpopt-dev libconfig-dev libplist-dev libsodium-dev \
+            libgcrypt-dev uuid-dev libavutil-dev libavcodec-dev \
+            libavformat-dev libswresample-dev
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            /tmp/player-d-native
+          key: native-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('scripts/native-refs.sh') }}
+      - name: Build the components
+        env:
+          PLATFORM: ${{ matrix.arch }}
+        run: scripts/build-native.sh "${{ inputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.arch }}
+          path: dist/native/*
+          if-no-files-found: error

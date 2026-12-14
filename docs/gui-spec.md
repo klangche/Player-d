@@ -97,8 +97,8 @@ its slug and asks first.
 +--------------------------------------+
 ```
 
-- One card per zone, "All zones" pinned first. A free slot that has
-  no name and no speakers is not shown.
+- One card per zone, "All zones" pinned first. A zone that has no
+  name and no speakers is not shown.
 - Each card shows: art, zone name, track and artist, source badge,
   play/pause, and the zone volume (master).
 - Tap the card to open the zone. Drag the slider to set the master
@@ -200,14 +200,12 @@ v Mic-in  192.168.1.40 48k | Amp-1 Rx 3        Kitchen     Ceiling        Mono L
 - Manual entry (device name + channel) is available when discovery is
   incomplete.
 
-Zones come from the empty zone slots in the stack YAML. The YAML holds
-only the slot number, the Dante name, the IP and the volume; the name,
-speakers, channels and levels are set in the GUI.
-
-`/setup/zones` lists the free and the used slots. Give a free slot a
-name and speakers, or pick a free slot in the patch picker ("New
-zone..."). Adding a zone needs no password: the admin session is
-enough. Delete asks for the exact zone name.
+Each zone app is one zone. The Dante name, NIC and channel count come
+from `/etc/player-d/zone.env` (see `docs/install.md`); the zone name,
+speakers and levels are set in the GUI. A new zone has the name `Zone`
+until you set one. Adding a zone means creating another VM or container
+and running the installer, not filling a free slot. Delete asks for the
+exact zone name.
 
 ## 6. Settings
 
@@ -216,7 +214,7 @@ Cards, each saved on its own:
 | Card     | Content                                                        |
 | -------- | -------------------------------------------------------------- |
 | Account  | change password, sign out of all sessions                      |
-| Network  | read-only: Dante NIC, host name, web port, sample rate (set in the stack, see `docs/install.md`); editable: latency |
+| Network  | read-only: Dante NIC, host name, web port, sample rate (set in `/etc/player-d/zone.env`, see `docs/install.md`); editable: latency |
 | Services | Spotify, AirPlay, Tidal: enabled, status, restart; Spotify bitrate |
 | Defaults | default levels for new zones and speakers, power-on mute       |
 | License  | license holder, edition, issue date, import a license file     |
@@ -225,15 +223,15 @@ Cards, each saved on its own:
 ## 7. Login and first run
 
 - First start: The zone app generates a random password and prints it once in
-  the log (`docker compose logs zone-1`). Only the hash is stored.
+  the log (`journalctl -u player-d-zone`). Only the hash is stored.
 - The login page has a single password field. There is one admin
   account in v0.2.
 - After the first login, the user must set a new password (minimum 10
   characters) before anything else loads.
 - The session lasts 30 days on the device, and can be revoked in
   Settings.
-- Reset: `PLAYERD_RESET_PASSWORD: "true"` in the stack YAML prints a
-  new password on the next start (`docs/install.md`).
+- Reset: set `PLAYERD_RESET_PASSWORD=true` in `/etc/player-d/zone.env` and
+  restart `player-d-zone`; a new password is printed in the log.
 
 ## 8. State and API boundary
 

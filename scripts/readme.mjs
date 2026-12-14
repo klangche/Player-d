@@ -48,8 +48,6 @@ The data is the test build's mock data.
 | ------------ | ----- |
 | \`VERSION\` | \`${version}\` |
 | Latest release tag | ${release === "none yet" ? "none yet" : `\`${release}\``} |
-| Release images | ${release === "none yet" ? "none yet" : `\`${release.replace(/^v/, "")}\`, \`latest\``} |
-| Beta images | \`dev\`, \`${version}-beta.<n>\` |
 
 | Feature | Flag | Note |
 | ------- | ---- | ---- |
