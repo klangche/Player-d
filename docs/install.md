@@ -78,9 +78,10 @@ The four slots answer on ports 8080 to 8083. Open `http://localhost:8080`
 The first start prints the admin password in the log
 (`docker compose logs zone-1`). Sign in with it and set your own
 password. A "!" on a control means that part is not built yet; click it
-for the reason. Settings > Test build status lists everything. Zones,
-levels and the patch table are mock data in memory, so they reset on
-reload and nothing reaches a Dante device.
+for the reason. Settings > Test build status lists everything. The zone
+list and the patch table are mock data, but the levels, the active
+source, the Dante map and the linked zones save in `/config` and survive
+a reload. Nothing reaches a Dante device yet.
 
 ## First login
 

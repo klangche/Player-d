@@ -70,7 +70,8 @@ export function TestBuild({ children }: { children: ReactNode }) {
             !
           </span>
           <p>
-            <strong>Test build.</strong> Data is mock and resets on reload. A{" "}
+            <strong>Test build.</strong> The zone list is mock data. Levels, the active source, the Dante map and
+            linked zones save in the zone app. A{" "}
             <span className="bang bang-inline" aria-hidden>
               !
             </span>{" "}

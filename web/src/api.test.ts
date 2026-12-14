@@ -4,8 +4,10 @@ import {
   fetchAuthStatus,
   fetchDantePatch,
   fetchHealth,
+  fetchLevels,
   fetchZoneGroups,
   mapDanteSpeaker,
+  saveLevels,
   saveZoneGroups,
   signIn,
 } from "./api";
@@ -101,6 +103,42 @@ describe("Dante manager API", () => {
         fetcher as typeof fetch,
       ),
     ).rejects.toThrow("Rx 1 is already mapped.");
+  });
+});
+
+describe("zone levels API", () => {
+  const state = {
+    zones: {
+      showroom: {
+        master: -20,
+        muted: false,
+        active: "airplay",
+        sources: { airplay: { level: -30, muted: true } },
+        speakers: { "sp-front": { level: -40, muted: false } },
+      },
+    },
+  };
+
+  it("reads the saved levels and active source", async () => {
+    const fetcher = async () => new Response(JSON.stringify(state), { status: 200 });
+    const loaded = await fetchLevels(fetcher as typeof fetch);
+    expect(loaded.zones.showroom.active).toBe("airplay");
+    expect(loaded.zones.showroom.sources.airplay.muted).toBe(true);
+  });
+
+  it("puts the whole level state", async () => {
+    let body: unknown;
+    const fetcher = async (_url: RequestInfo | URL, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify(state), { status: 200 });
+    };
+    await saveLevels(state, fetcher as typeof fetch);
+    expect(body).toEqual(state);
+  });
+
+  it("uses the zone app error text", async () => {
+    const fetcher = async () => new Response(JSON.stringify({ error: "Sign in first." }), { status: 401 });
+    await expect(fetchLevels(fetcher as typeof fetch)).rejects.toThrow("Sign in first.");
   });
 });
 
