@@ -1,5 +1,6 @@
 # Owner-run release from main: tags `v<version>` and creates the
-# GitHub release. The version is read from the VERSION file.
+# GitHub release with the native component files. The version is read from
+# the VERSION file.
 name: Release
 
 on:
@@ -33,16 +34,26 @@ jobs:
   test:
     uses: ./.github/workflows/test.yml
 
+  native:
+    needs: version
+    uses: ./.github/workflows/native.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
   release:
-    needs: [version, test]
+    needs: [version, test, native]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-amd64
+          path: assets
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ needs.version.outputs.version }}
         run: |
           # Notes from pull request titles since the last release, not the last beta.
           previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-pre-releases --limit 1 --json tagName -q '.[0].tagName')
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes ${previous:+--notes-start-tag "$previous"}
+          gh release create "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes ${previous:+--notes-start-tag "$previous"}

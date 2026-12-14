@@ -1,0 +1,43 @@
+# Reusable: build the native components (Inferno, Statime, librespot,
+# shairport-sync, nqptp) for amd64 and keep them as build artifacts.
+# The beta pre-release and the release attach them as release assets.
+# The refs come from scripts/native-refs.sh, the same file the installer uses.
+name: Native components
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version put into the file names
+        type: string
+        required: true
+
+jobs:
+  native:
+    name: Native components (amd64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential git pkg-config autoconf automake libtool \
+            libasound2-dev libssl-dev libavahi-client-dev libsoxr-dev \
+            libpopt-dev libconfig-dev libplist-dev libsodium-dev \
+            libgcrypt-dev libavutil-dev libavcodec-dev libavformat-dev \
+            libswresample-dev
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            /tmp/player-d-native
+          key: native-${{ runner.os }}-${{ hashFiles('scripts/native-refs.sh') }}
+      - name: Build the components
+        run: scripts/build-native.sh "${{ inputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-amd64
+          path: dist/native/*
+          if-no-files-found: error

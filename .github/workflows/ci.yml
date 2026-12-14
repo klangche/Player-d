@@ -1,5 +1,6 @@
 # Pull requests: test and build, push nothing.
-# Push to dev: publish a GitHub pre-release (`<version>-beta.<run>`).
+# Push to dev: publish a GitHub pre-release (`<version>-beta.<run>`) with the
+# native component files.
 name: CI
 
 on:
@@ -27,16 +28,28 @@ jobs:
         run: echo "beta=$(cat VERSION)-beta.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
   test:
+    permissions:
+      contents: read
     uses: ./.github/workflows/test.yml
+
+  native:
+    needs: version
+    uses: ./.github/workflows/native.yml
+    with:
+      version: ${{ needs.version.outputs.beta }}
 
   prerelease:
     if: github.event_name == 'push'
-    needs: [version, test]
+    needs: [version, test, native]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-amd64
+          path: assets
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ needs.version.outputs.beta }}
-        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --generate-notes
+        run: gh release create "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --generate-notes
