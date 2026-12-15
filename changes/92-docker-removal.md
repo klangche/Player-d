@@ -16,7 +16,9 @@ keeps a native build and the arm64 target in the install guide has
 binaries too. On pull requests the native build runs only when
 `.github/workflows/native.yml`, `scripts/build-native.sh` or
 `scripts/native-refs.sh` changes, because the private repository pays for
-the minutes; pushes to dev and releases always build it.
+the minutes; pushes to dev and releases always build it. `ci.yml` has a manual
+`workflow_dispatch` trigger so the beta pre-release and the native asset
+attach steps can run on a branch before a merge to dev.
 The pinned refs are in `scripts/native-refs.sh`, shared by the installer
 and CI. The README version block no longer lists release and beta
 images. The README, install guide, GUI

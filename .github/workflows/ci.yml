@@ -2,6 +2,8 @@
 # nothing.
 # Push to dev: publish a GitHub pre-release (`<version>-beta.<run>`) with the
 # native component files.
+# Manual run from a branch: build the native components and publish the beta
+# pre-release, so both can be tried before a merge to dev.
 name: CI
 
 on:
@@ -9,6 +11,7 @@ on:
     branches: [dev, main]
   push:
     branches: [dev]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -64,14 +67,15 @@ jobs:
 
   native:
     needs: [version, native-changes]
-    # always() is needed because native-changes is skipped on a push to dev.
-    if: always() && (github.event_name == 'push' || needs.native-changes.outputs.needed == 'true')
+    # always() is needed because native-changes is skipped on a push to dev
+    # and on a manual run.
+    if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.native-changes.outputs.needed == 'true')
     uses: ./.github/workflows/native.yml
     with:
       version: ${{ needs.version.outputs.beta }}
 
   prerelease:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: [version, test, native]
     runs-on: ubuntu-latest
     permissions:
