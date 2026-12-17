@@ -14,7 +14,8 @@
       "development_branch": "dev",
       "release_branch": "main",
       "require_independent_review": true
-    }
+    },
+    "credit_line": true
   },
   "files": {
     ".claude/agents/code-reviewer.md": "d13841d7d24987d5c1ea09350f5875cf158e65f121eebf47e6480c5a3708bf5e",
@@ -40,7 +41,7 @@
     ".claude/skills/tdd/SKILL.md": "dee1c5f0b12e3c2194902a909e8072cf31bd1158b456aca2d2af1de7378a14d9",
     ".claude/skills/to-tickets/SKILL.md": "ea2515a3d6ca00a093c5e4928b9130fb49001d89c952ac17ca505cf0f8cb949b",
     ".claude/skills/writing-for-agents/SKILL.md": "650fc2c2106c353cfbe8794742268fa6c26c10eae86d1fc578135f787724e1b9",
-    ".controlroom/config.json": "93bd07ad8821347ed5c54813edde634b526e92fa2ed3f889aaefa7c2923a630a",
+    ".controlroom/config.json": "76fb91bfedb54d1f0f0729aab54c00b19ddfdb4c8123a526ca242d799117bac8",
     ".controlroom/core/00-language.md": "9cf7c85e4a6c992e7461595503bd7f27e0ed7cdeb34d8d21602ed69b708ffbeb",
     ".controlroom/core/05-base.md": "6f8d0b074a8e9910cbabf7b3ea532b50bb1dabc1cb9bf956d487787f710c9227",
     ".controlroom/core/10-integrity.md": "1a776661c5fed3553b92c273b454448d33399374c849577038400bc256a6b04c",

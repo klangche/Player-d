@@ -104,7 +104,7 @@ Set these as environment variables before you run the installer.
 | `PLAYERD_DANTE_NIC`  | `eth0`       | Interface on the Dante network           |
 | `PLAYERD_HTTP_PORT`  | `8080`       | Web page port                            |
 | `PLAYERD_PREFIX`     | `/opt/player-d` | App install folder                    |
-| `PLAYERD_CONFIG_DIR` | `/config`    | Zone settings and state                  |
+| `PLAYERD_CONFIG_DIR` | `/var/lib/player-d` | Zone settings and state (`/config` if it exists) |
 | `PLAYERD_COMPONENTS` | `all`        | `all` or `app` (demo)                    |
 | `PLAYERD_NO_SYSTEMD` | `0`          | `1` skips the systemd unit               |
 
@@ -182,12 +182,14 @@ git pull
 sudo sh install/install-zone.sh
 ```
 
-The installer keeps `/config` and `/etc/player-d/zone.env`.
+The installer keeps the state folder and `/etc/player-d/zone.env`.
 
 ## Data and secrets
 
-- Zone settings and state live in `/config` (`zone.json`, `dante.json`,
-  `groups.json`, `mixer.json`). Back up that folder.
+- Zone settings and state live in `/var/lib/player-d` (`zone.json`,
+  `dante.json`, `groups.json`, `mixer.json`, `levels.json`, `auth.json`).
+  An older install that already has `/config` keeps using it. Back up that
+  folder.
 - No secret is needed to start. The app generates the admin password on
   the first start.
 - A license key is entered in Settings, not in this file.

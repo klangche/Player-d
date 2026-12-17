@@ -6,7 +6,8 @@
 #
 # Settings (environment variables, all optional):
 #   PLAYERD_PREFIX=/opt/player-d      where the app is installed
-#   PLAYERD_CONFIG_DIR=/config        zone settings and state
+#   PLAYERD_CONFIG_DIR=/var/lib/player-d  zone settings and state
+#                                     (/config is kept for older installs)
 #   PLAYERD_HTTP_PORT=8080            web page port
 #   PLAYERD_ZONE_NAME=Zone
 #   PLAYERD_DANTE_NAME=pd-zone
@@ -25,7 +26,10 @@
 set -eu
 
 PLAYERD_PREFIX="${PLAYERD_PREFIX:-/opt/player-d}"
-PLAYERD_CONFIG_DIR="${PLAYERD_CONFIG_DIR:-/config}"
+# State folder: /var/lib/player-d, or /config when an older install has it.
+if [ -z "${PLAYERD_CONFIG_DIR:-}" ]; then
+    if [ -d /config ]; then PLAYERD_CONFIG_DIR=/config; else PLAYERD_CONFIG_DIR=/var/lib/player-d; fi
+fi
 PLAYERD_HTTP_PORT="${PLAYERD_HTTP_PORT:-8080}"
 PLAYERD_ZONE_NAME="${PLAYERD_ZONE_NAME:-Zone}"
 PLAYERD_DANTE_NAME="${PLAYERD_DANTE_NAME:-pd-zone}"

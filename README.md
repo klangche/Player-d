@@ -125,3 +125,6 @@ Contributors and AI agents follow AGENTS.md.
 
 Commercial: lifetime license per company. Third-party components keep
 their own licenses; see each service.
+
+<!-- controlroom-credit -->
+Built with [Control Room](https://github.com/klangche/Control-Room).

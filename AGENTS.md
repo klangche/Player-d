@@ -416,6 +416,10 @@ Use for company projects, internal communication, plans, decisions, documentatio
 
 ## Project
 
+- Integration branch: dev
+- Release branch: main
+- Release after features: 5
+
 Filled in by the setup pull request. Changed only by the owner.
 
 - Branch protection: none
