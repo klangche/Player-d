@@ -4,7 +4,15 @@
 set -eu
 
 prefix="${PLAYERD_PREFIX:-/opt/player-d}"
-config_dir="${PLAYERD_CONFIG_DIR:-/config}"
+# State folder: PLAYERD_CONFIG_DIR, else /var/lib/player-d, or /config when
+# an older install still has it.
+if [ -n "${PLAYERD_CONFIG_DIR:-}" ]; then
+    config_dir="$PLAYERD_CONFIG_DIR"
+elif [ -d /config ]; then
+    config_dir=/config
+else
+    config_dir=/var/lib/player-d
+fi
 
 export PLAYERD_HTTP_PORT="${PLAYERD_HTTP_PORT:-8080}"
 export INFERNO_NAME="${PLAYERD_DANTE_NAME:-pd-zone}"

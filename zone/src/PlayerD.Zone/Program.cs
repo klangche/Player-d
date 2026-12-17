@@ -1,5 +1,11 @@
 using PlayerD.Zone;
 
+// `player-d-zone doctor`: check this host and exit without starting the app.
+if (args.Length > 0 && args[0] == "doctor")
+{
+    Environment.Exit(Doctor.Run(Environment.GetEnvironmentVariable("PLAYERD_DANTE_NIC"), Console.Out));
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Build configuration from environment variables (step 2 seed).
@@ -10,31 +16,37 @@ var seed = ZoneSettings.From(
     builder.Configuration["PLAYERD_SPEAKERS"],
     builder.Configuration["PLAYERD_HTTP_PORT"]);
 
-// Zone configuration file on the named volume /config.
-// After the first start the app keeps its own state here; the YAML
-// values are no longer used for Name/DanteName/Channels/Speakers.
-var zoneFile = builder.Configuration["PLAYERD_ZONE_FILE"] ?? "/config/zone.json";
+// State folder: PLAYERD_CONFIG_DIR, else /var/lib/player-d, or /config when
+// an older install still has it. A per-file setting overrides each path.
+var stateDir = StateDirectory.Resolve(builder.Configuration["PLAYERD_CONFIG_DIR"]);
+string StateFile(string setting, string name) =>
+    builder.Configuration[setting] ?? Path.Combine(stateDir, name);
+
+// Zone configuration file in the state folder. After the first start the
+// app keeps its own state here; the env values are no longer used for
+// Name/DanteName/Channels/Speakers.
+var zoneFile = StateFile("PLAYERD_ZONE_FILE", "zone.json");
 var zoneStore = new ZoneStore(zoneFile, seed);
 
-// Dante manager config file on the named volume /config/dante.json.
-var danteFile = builder.Configuration["PLAYERD_DANTE_FILE"] ?? "/config/dante.json";
+// Dante manager config file.
+var danteFile = StateFile("PLAYERD_DANTE_FILE", "dante.json");
 var danteStore = new DanteStore(danteFile);
 
-// Linked zones config file on the named volume /config/groups.json.
-var groupsFile = builder.Configuration["PLAYERD_GROUPS_FILE"] ?? "/config/groups.json";
+// Linked zones config file.
+var groupsFile = StateFile("PLAYERD_GROUPS_FILE", "groups.json");
 var groupStore = new GroupStore(groupsFile);
 
-// Mixer levels on the named volume /config/mixer.json.
-var mixerFile = builder.Configuration["PLAYERD_MIXER_FILE"] ?? "/config/mixer.json";
+// Mixer levels.
+var mixerFile = StateFile("PLAYERD_MIXER_FILE", "mixer.json");
 var mixerStore = new MixerStore(mixerFile);
 
-// WebGUI zone levels and active source on /config/levels.json.
-var levelsFile = builder.Configuration["PLAYERD_LEVELS_FILE"] ?? "/config/levels.json";
+// WebGUI zone levels and active source.
+var levelsFile = StateFile("PLAYERD_LEVELS_FILE", "levels.json");
 var levelsStore = new LevelsStore(levelsFile);
 
-// Admin password hash and web sessions on the named volume /config/auth.json.
+// Admin password hash and web sessions.
 // The first start makes a password and prints it to the log once.
-var authFile = builder.Configuration["PLAYERD_AUTH_FILE"] ?? "/config/auth.json";
+var authFile = StateFile("PLAYERD_AUTH_FILE", "auth.json");
 var auth = new AuthStore(
     authFile,
     builder.Configuration["PLAYERD_ADMIN_PASSWORD"],

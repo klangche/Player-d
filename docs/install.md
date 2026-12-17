@@ -36,6 +36,36 @@ One zone per VM or LXC container. Two zones need two machines, because
 each zone runs its own PTP clock and its own Dante device. The zone
 settings are in the web page, not in the install command.
 
+## Install the package (.deb)
+
+CI builds one `.deb` for amd64 and one for arm64 and attaches them to
+every beta pre-release and release: `player-d-zone_<version>_<arch>.deb`.
+The package ships the built app, WebGUI and native components, so the
+target needs no compiler.
+
+```sh
+sudo apt-get install -y aspnetcore-runtime-8.0   # Debian 12: see the note below
+sudo dpkg -i player-d-zone_<version>_amd64.deb
+sudo player-d-zone setup                         # zone name, Dante name, NIC, channels, speakers
+sudo systemctl restart player-d-zone
+```
+
+Debian 12 needs the Microsoft .NET 8 packages for
+`aspnetcore-runtime-8.0`; Ubuntu 24.04 has it in `universe`.
+
+The package installs:
+
+- `/usr/lib/player-d/app` (zone app and WebGUI) and `/usr/bin/player-d-zone`
+  (`setup`, `doctor`, start)
+- `/usr/bin/statime`, `librespot`, `shairport-sync`, `nqptp`
+- `/usr/lib/<triplet>/alsa-lib/libasound_module_pcm_inferno.so`
+- `/etc/player-d/zone.env`, `/etc/player-d/statime.toml`, `/etc/asound.conf`
+- `/lib/systemd/system/player-d-zone.service`, with the system user
+  `player-d`
+- state in `/var/lib/player-d` and logs in `/var/log/player-d`
+
+An upgrade with `dpkg -i` keeps the config files and the state folder.
+
 ## Quick demo (no Dante hardware)
 
 This builds the app and the WebGUI only. The mixer logs a device error
@@ -104,7 +134,7 @@ Set these as environment variables before you run the installer.
 | `PLAYERD_DANTE_NIC`  | `eth0`       | Interface on the Dante network           |
 | `PLAYERD_HTTP_PORT`  | `8080`       | Web page port                            |
 | `PLAYERD_PREFIX`     | `/opt/player-d` | App install folder                    |
-| `PLAYERD_CONFIG_DIR` | `/config`    | Zone settings and state                  |
+| `PLAYERD_CONFIG_DIR` | `/var/lib/player-d` | Zone settings and state (`/config` if it exists) |
 | `PLAYERD_COMPONENTS` | `all`        | `all` or `app` (demo)                    |
 | `PLAYERD_NO_SYSTEMD` | `0`          | `1` skips the systemd unit               |
 
@@ -172,6 +202,16 @@ curl -s http://127.0.0.1:8080/api/airplay
 journalctl -u player-d-zone -f
 ```
 
+Check that the host can run a zone. `player-d-zone doctor` checks the
+Inferno ALSA plugin, that the Inferno device opens, the PTP clock socket
+and statime process, multicast join on the Dante NIC, that port 5353 is
+free, and the capabilities `CAP_NET_ADMIN` and `CAP_SYS_NICE`. It prints
+pass or FAIL per line and exits 1 when a check fails:
+
+```sh
+PLAYERD_DANTE_NIC=eth0 dotnet /opt/player-d/PlayerD.Zone.dll doctor
+```
+
 Then open the web page and the Dante controller.
 
 ## Update
@@ -182,12 +222,14 @@ git pull
 sudo sh install/install-zone.sh
 ```
 
-The installer keeps `/config` and `/etc/player-d/zone.env`.
+The installer keeps the state folder and `/etc/player-d/zone.env`.
 
 ## Data and secrets
 
-- Zone settings and state live in `/config` (`zone.json`, `dante.json`,
-  `groups.json`, `mixer.json`). Back up that folder.
+- Zone settings and state live in `/var/lib/player-d` (`zone.json`,
+  `dante.json`, `groups.json`, `mixer.json`, `levels.json`, `auth.json`).
+  An older install that already has `/config` keeps using it. Back up that
+  folder.
 - No secret is needed to start. The app generates the admin password on
   the first start.
 - A license key is entered in Settings, not in this file.

@@ -1,0 +1,84 @@
+# nfpm package definition for the Player-d zone Debian package.
+# scripts/build-deb.sh fills VERSION, DEB_ARCH, MULTIARCH, APP_DIR,
+# NATIVE_DIR and ETC_DIR in the environment, then runs `nfpm package`.
+name: player-d-zone
+arch: ${DEB_ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+section: sound
+priority: optional
+maintainer: Player-d
+vendor: Player-d
+homepage: https://github.com/klangche/Player-d
+license: LicenseRef-Proprietary
+description: |
+  Player-d zone: one Dante zone with a mixer, a WebGUI, Spotify Connect
+  and AirPlay. Runs on a Debian or Ubuntu VM, LXC container or
+  bare-metal host.
+depends:
+  - aspnetcore-runtime-8.0
+scripts:
+  postinstall: packaging/postinstall.sh
+contents:
+  - src: ${APP_DIR}/
+    dst: /usr/lib/player-d/app
+  - src: ${NATIVE_DIR}/inferno.so
+    dst: /usr/lib/${MULTIARCH}/alsa-lib/libasound_module_pcm_inferno.so
+    file_info:
+      mode: 0644
+  - src: ${NATIVE_DIR}/statime
+    dst: /usr/bin/statime
+    file_info:
+      mode: 0755
+  - src: ${NATIVE_DIR}/librespot
+    dst: /usr/bin/librespot
+    file_info:
+      mode: 0755
+  - src: ${NATIVE_DIR}/shairport-sync
+    dst: /usr/bin/shairport-sync
+    file_info:
+      mode: 0755
+  - src: ${NATIVE_DIR}/nqptp
+    dst: /usr/bin/nqptp
+    file_info:
+      mode: 0755
+  - src: install/player-d-zone
+    dst: /usr/bin/player-d-zone
+    file_info:
+      mode: 0755
+  - src: install/player-d-zone-start
+    dst: /usr/bin/player-d-zone-start
+    file_info:
+      mode: 0755
+  - src: zone/spotify-event.sh
+    dst: /usr/bin/spotify-event.sh
+    file_info:
+      mode: 0755
+  - src: ${ETC_DIR}/asound.conf
+    dst: /etc/asound.conf
+    type: config|noreplace
+    file_info:
+      mode: 0644
+  - src: ${ETC_DIR}/statime.toml
+    dst: /etc/player-d/statime.toml
+    type: config|noreplace
+    file_info:
+      mode: 0644
+  - src: ${ETC_DIR}/zone.env
+    dst: /etc/player-d/zone.env
+    type: config|noreplace
+    file_info:
+      mode: 0644
+  - src: packaging/player-d-zone.service
+    dst: /lib/systemd/system/player-d-zone.service
+    file_info:
+      mode: 0644
+  - dst: /var/lib/player-d
+    type: dir
+    file_info:
+      mode: 0755
+  - dst: /var/log/player-d
+    type: dir
+    file_info:
+      mode: 0755

@@ -75,8 +75,11 @@ cd Player-d
 sudo sh install/install-zone.sh
 ```
 
-Details: [docs/install.md](docs/install.md) (VM and LXC setup, settings,
-checks, update).
+Or install the `.deb` from the latest beta pre-release or release
+(amd64 or arm64), then run `sudo player-d-zone setup`.
+
+Details: [docs/install.md](docs/install.md) (VM and LXC setup, package
+install, settings, checks, update).
 
 One zone per machine. Add a zone by creating another VM or LXC
 container and running the installer again.
@@ -125,3 +128,6 @@ Contributors and AI agents follow AGENTS.md.
 
 Commercial: lifetime license per company. Third-party components keep
 their own licenses; see each service.
+
+<!-- controlroom-credit -->
+Built with [Control Room](https://github.com/klangche/Control-Room).

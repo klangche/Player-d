@@ -1,0 +1,48 @@
+#!/bin/sh
+# player-d-zone: one zone on a VM, LXC container or bare-metal host.
+#
+#   player-d-zone          start the zone (the systemd unit runs the start script)
+#   player-d-zone doctor   check the host and print pass or FAIL per check
+#   player-d-zone setup    write /etc/player-d/zone.env from questions
+set -eu
+
+prefix="${PLAYERD_PREFIX:-/usr/lib/player-d}"
+env_file="${PLAYERD_ENV_FILE:-/etc/player-d/zone.env}"
+
+ask() {
+    # ask <prompt> <default> -> sets $answer
+    printf '%s [%s]: ' "$1" "$2"
+    answer=""
+    read -r answer || true
+    answer="${answer:-$2}"
+}
+
+setup() {
+    ask "Zone name" "Zone"; name="$answer"
+    ask "Dante device name" "pd-zone"; dante="$answer"
+    ask "Dante network interface" "eth0"; nic="$answer"
+    ask "Speaker channels (TX)" "2"; channels="$answer"
+    ask "Dante inputs (RX)" "2"; inputs="$answer"
+    ask "Speaker names, comma separated" "Main"; speakers="$answer"
+
+    mkdir -p "$(dirname "$env_file")"
+    cat > "$env_file" <<EOF
+PLAYERD_PREFIX="$prefix"
+PLAYERD_CONFIG_DIR="/var/lib/player-d"
+PLAYERD_HTTP_PORT="8080"
+PLAYERD_ZONE_NAME="$name"
+PLAYERD_DANTE_NAME="$dante"
+PLAYERD_CHANNELS="$channels"
+PLAYERD_SPEAKERS="$speakers"
+PLAYERD_INPUTS="$inputs"
+PLAYERD_SAMPLE_RATE="48000"
+PLAYERD_DANTE_NIC="$nic"
+EOF
+    printf 'Wrote %s. Apply it: systemctl restart player-d-zone\n' "$env_file"
+}
+
+case "${1:-start}" in
+    setup) setup ;;
+    doctor) shift; exec dotnet "$prefix/app/PlayerD.Zone.dll" doctor ;;
+    *) exec /usr/bin/player-d-zone-start ;;
+esac

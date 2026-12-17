@@ -16,10 +16,13 @@ public class ZoneAppFactory : WebApplicationFactory<Program>
         Path.Combine(Path.GetTempPath(), $"pd-auth-{Guid.NewGuid():N}.json");
     private readonly string _levelsFile =
         Path.Combine(Path.GetTempPath(), $"pd-levels-{Guid.NewGuid():N}.json");
+    private readonly string _stateDir =
+        Path.Combine(Path.GetTempPath(), $"pd-state-{Guid.NewGuid():N}");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("PLAYERD_ADMIN_PASSWORD", Password);
+        builder.UseSetting("PLAYERD_CONFIG_DIR", _stateDir);
         builder.UseSetting("PLAYERD_AUTH_FILE", _authFile);
         builder.UseSetting("PLAYERD_LEVELS_FILE", _levelsFile);
     }
