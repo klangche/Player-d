@@ -172,6 +172,16 @@ curl -s http://127.0.0.1:8080/api/airplay
 journalctl -u player-d-zone -f
 ```
 
+Check that the host can run a zone. `player-d-zone doctor` checks the
+Inferno ALSA plugin, that the Inferno device opens, the PTP clock socket
+and statime process, multicast join on the Dante NIC, that port 5353 is
+free, and the capabilities `CAP_NET_ADMIN` and `CAP_SYS_NICE`. It prints
+pass or FAIL per line and exits 1 when a check fails:
+
+```sh
+PLAYERD_DANTE_NIC=eth0 dotnet /opt/player-d/PlayerD.Zone.dll doctor
+```
+
 Then open the web page and the Dante controller.
 
 ## Update

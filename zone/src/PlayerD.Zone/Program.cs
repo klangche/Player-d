@@ -1,5 +1,11 @@
 using PlayerD.Zone;
 
+// `player-d-zone doctor`: check this host and exit without starting the app.
+if (args.Length > 0 && args[0] == "doctor")
+{
+    Environment.Exit(Doctor.Run(Environment.GetEnvironmentVariable("PLAYERD_DANTE_NIC"), Console.Out));
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Build configuration from environment variables (step 2 seed).
