@@ -36,6 +36,36 @@ One zone per VM or LXC container. Two zones need two machines, because
 each zone runs its own PTP clock and its own Dante device. The zone
 settings are in the web page, not in the install command.
 
+## Install the package (.deb)
+
+CI builds one `.deb` for amd64 and one for arm64 and attaches them to
+every beta pre-release and release: `player-d-zone_<version>_<arch>.deb`.
+The package ships the built app, WebGUI and native components, so the
+target needs no compiler.
+
+```sh
+sudo apt-get install -y aspnetcore-runtime-8.0   # Debian 12: see the note below
+sudo dpkg -i player-d-zone_<version>_amd64.deb
+sudo player-d-zone setup                         # zone name, Dante name, NIC, channels, speakers
+sudo systemctl restart player-d-zone
+```
+
+Debian 12 needs the Microsoft .NET 8 packages for
+`aspnetcore-runtime-8.0`; Ubuntu 24.04 has it in `universe`.
+
+The package installs:
+
+- `/usr/lib/player-d/app` (zone app and WebGUI) and `/usr/bin/player-d-zone`
+  (`setup`, `doctor`, start)
+- `/usr/bin/statime`, `librespot`, `shairport-sync`, `nqptp`
+- `/usr/lib/<triplet>/alsa-lib/libasound_module_pcm_inferno.so`
+- `/etc/player-d/zone.env`, `/etc/player-d/statime.toml`, `/etc/asound.conf`
+- `/lib/systemd/system/player-d-zone.service`, with the system user
+  `player-d`
+- state in `/var/lib/player-d` and logs in `/var/log/player-d`
+
+An upgrade with `dpkg -i` keeps the config files and the state folder.
+
 ## Quick demo (no Dante hardware)
 
 This builds the app and the WebGUI only. The mixer logs a device error
