@@ -79,9 +79,15 @@ builder.WebHost.UseUrls($"http://+:{(zoneStore.Current.Port)}");
 
 var app = builder.Build();
 
-// One Dante device: inputs (RX) and one output per speaker channel (TX).
-Func<MixerLayout> currentLayout = () =>
-    MixerLayout.From(zoneStore.Current, danteStore.Current.Patch, inputs, sampleRate);
+// One Dante device for every zone: inputs (RX) and speaker outputs (TX)
+// allocated to the zones in place order.
+Func<SiteLayout> currentLayout = () =>
+    SiteLayout.From(
+        zoneStore.Current,
+        placeStore.Current.Zones ?? new List<PlaceZone>(),
+        danteStore.Current.Patch,
+        inputs,
+        sampleRate);
 
 // Spotify Connect receiver: librespot writes PCM to a FIFO.
 var spotifyFifo = builder.Configuration["PLAYERD_SPOTIFY_FIFO"] ?? "/tmp/spotify.fifo";
@@ -91,7 +97,7 @@ var spotify = new SpotifyAudio(spotifyFifo, sampleRate, zoneStore.Current.Name, 
 var airplayFifo = builder.Configuration["PLAYERD_AIRPLAY_FIFO"] ?? "/tmp/airplay.fifo";
 var airplay = new AirplayAudio(airplayFifo, sampleRate, zoneStore.Current.Name, app.Logger);
 
-var mixer = new MixerEngine(mixerStore, currentLayout, app.Logger, spotify, airplay);
+var mixer = new MixerEngine(mixerStore, levelsStore, currentLayout, app.Logger, spotify, airplay);
 mixer.Start();
 spotify.Start();
 airplay.Start();
@@ -391,7 +397,10 @@ app.MapGet("/api/places", () => Results.Ok(placeStore.Current));
 app.MapPut("/api/places", (PlaceState state) =>
 {
     var err = placeStore.Replace(state);
-    return err != null ? Results.BadRequest(new { error = err }) : Results.Ok(placeStore.Current);
+    if (err != null) return Results.BadRequest(new { error = err });
+    // Zones or their order changed: the speaker slots moved.
+    mixer.Restart();
+    return Results.Ok(placeStore.Current);
 });
 
 // POST /api/places/maps?key=room-<slug> or floor-<building>-<floor>

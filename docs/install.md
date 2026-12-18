@@ -20,7 +20,8 @@ images.
 ## What you get
 
 - The zone app and the React WebGUI on a local port.
-- Inferno, the virtual Dante soundcard.
+- Inferno, the virtual Dante soundcard, shared by all zones: each zone
+  has its own speaker channels, master, mute and levels.
 - Statime, the PTPv1 clock slave.
 - librespot (Spotify Connect), shairport-sync (AirPlay 2) and nqptp.
 - A systemd unit that starts the zone on boot.
@@ -296,6 +297,7 @@ The installer keeps the state folder and `/etc/player-d/zone.env`.
   are unlimited in the web page; the network and the Dante devices set
   the real limit.
 - Live Dante, Spotify and AirPlay playback need hardware and accounts.
-  These checks were not run.
+  These checks were not run. Local Spotify and AirPlay receivers feed
+  the primary zone only; per-zone receivers are not built yet.
 - The LXC capability and macvlan settings are a starting point. Adjust
   them to your network.

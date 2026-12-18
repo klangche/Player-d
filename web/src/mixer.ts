@@ -96,6 +96,11 @@ export function seedMixer(): MixerResponse {
     { input: 5, output: 256, level: -12, muted: false },
     { input: 256, output: 256, level: -1, muted: false },
   ];
+  const speakers: SpeakerOut[] = [
+    { id: "mock-front", label: "Front", channels: 2, startChannel: 0 },
+    { id: "mock-sub", label: "Sub", channels: 1, startChannel: 2 },
+    { id: "mock-ceiling", label: "Ceiling", channels: 1, startChannel: 3 },
+  ];
   return {
     state: {
       master: -12,
@@ -109,11 +114,8 @@ export function seedMixer(): MixerResponse {
       matrix: normalizeMatrix(routes, 256, 256),
     },
     layout: {
-      speakers: [
-        { id: "mock-front", label: "Front", channels: 2, startChannel: 0 },
-        { id: "mock-sub", label: "Sub", channels: 1, startChannel: 2 },
-        { id: "mock-ceiling", label: "Ceiling", channels: 1, startChannel: 3 },
-      ],
+      speakers,
+      zones: [{ slug: "mock", name: "Mock zone", primary: true, speakers }],
       txChannels: 256,
       rxChannels: 256,
       deviceName: "pd-mock",

@@ -17,7 +17,7 @@
   {
     "name": "Max, source, speaker levels in dB",
     "state": "works",
-    "note": "Saved in /config/levels.json in the zone app, with the active source. The current zone's levels feed the audio mixer. Zone max limits sources and speakers."
+    "note": "Saved in /config/levels.json in the zone app, with the active source. Every zone's master, mute and levels feed the audio mixer; the primary zone falls back to mixer.json. Zone max limits sources and speakers."
   },
   {
     "name": "Dante Rx patch table and rules",
@@ -27,7 +27,7 @@
   {
     "name": "Dante matrix mixer (256 x 256)",
     "state": "works",
-    "note": "Any Dante input channel (RX) routes to any speaker output channel (TX) with a level and mute. Saved in /config/mixer.json and read by the audio loop. Subscriptions to real Dante devices are not sent yet."
+    "note": "Any Dante input channel (RX) routes to any speaker output channel (TX) with a level and mute. One app and one Inferno device run every zone: speaker channels are allocated to zones in place order and each route is capped by the master level of the zone that owns its output. Saved in /config/mixer.json and read by the audio loop. Local Spotify and AirPlay receivers feed the primary zone only. Subscriptions to real Dante devices are not sent yet."
   },
   {
     "name": "Zone structure editing",

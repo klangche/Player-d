@@ -229,11 +229,14 @@ The Mixer tab is the full Dante matrix: every Dante input channel (RX,
 1..256) can feed every speaker output channel (TX, 1..256). Each
 junction has a level in dB and a mute. The screen shows a 32 x 32 window
 of the matrix, a map of the 32-channel blocks, a junction panel and the
-patch list. The zone max caps every route. The matrix saves in
+patch list. Each route is capped by the master level of the zone that
+owns its output. One app and one Inferno device run every zone: speaker
+channels (TX) are allocated to zones in place order and each zone has
+its own master, mute and levels. The matrix saves in
 `/config/mixer.json` and the audio loop reads it. The matrix is the
 only path from Dante inputs to outputs: no route means no Dante input
-reaches that output. Local players still use the zone mixer. The design
-is described in `docs/design-mixer.md`.
+reaches that output. Local Spotify and AirPlay receivers feed the
+primary zone only. The design is described in `docs/design-mixer.md`.
 
 ## 6. Settings
 

@@ -357,9 +357,18 @@ export interface SpeakerOut {
   startChannel: number;
 }
 
-/** Channel layout from /api/mixer. Matches the zone app `MixerLayout`. */
+/** One zone's speaker slots on the shared Dante device. Matches `ZoneAudio`. */
+export interface ZoneAudio {
+  slug: string;
+  name: string;
+  primary: boolean;
+  speakers: SpeakerOut[];
+}
+
+/** Channel layout from /api/mixer. Matches the zone app `SiteLayout`. */
 export interface MixerLayout {
   speakers: SpeakerOut[];
+  zones?: ZoneAudio[];
   txChannels: number;
   rxChannels: number;
   deviceName: string;
@@ -390,6 +399,7 @@ export async function fetchMixer(fetcher: typeof fetch = fetch): Promise<MixerRe
     },
     layout: {
       speakers: Array.isArray(layout.speakers) ? layout.speakers : [],
+      zones: Array.isArray(layout.zones) ? layout.zones : undefined,
       txChannels: layout.txChannels ?? 2,
       rxChannels: layout.rxChannels ?? 2,
       deviceName: layout.deviceName ?? "",

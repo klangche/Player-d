@@ -116,6 +116,7 @@ export function Mixer() {
 
   const rxChannels = mixer?.layout.rxChannels ?? 1;
   const txChannels = mixer?.layout.txChannels ?? 1;
+  const zoneCount = mixer?.layout.zones?.length ?? 1;
 
   useEffect(() => {
     setSelected((current) => ({
@@ -254,7 +255,7 @@ export function Mixer() {
             <b>{routes.length}</b> routes
           </span>
           <span>
-            <b>{formatDb(mixer.state.master)}</b> max
+            <b>{zoneCount}</b> {zoneCount === 1 ? "zone" : "zones"}
           </span>
         </div>
       </header>
@@ -341,7 +342,8 @@ export function Mixer() {
           <p className="mixer-foot">
             Click a junction, then connect it in the panel. Copper pad = routed, hollow pad = muted, small dot = open.
             The window shows {MIXER_WINDOW} channels at a time; use the pager or the map to move through all{" "}
-            {rxChannels} × {txChannels} junctions. The zone max caps every route.
+            {rxChannels} × {txChannels} junctions. Each route is capped by the master level of the zone that owns its
+            output.
           </p>
         </section>
 
@@ -478,8 +480,8 @@ export function Mixer() {
             </div>
             {routes.length === 0 ? (
               <p className="mixer-empty">
-                No routes. Local players still use the zone mixer. Dante inputs reach the outputs only through this
-                matrix.
+                No routes. Local players still feed the primary zone mixer. Dante inputs reach the outputs only through
+                this matrix.
               </p>
             ) : (
               <ul className="mixer-routes-list">

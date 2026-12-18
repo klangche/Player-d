@@ -79,5 +79,7 @@ describe("Dante matrix helpers", () => {
     expect(desk.state.matrix.length).toBeGreaterThan(8);
     expect(findRoute(desk.state.matrix, 256, 256)?.level).toBe(-1);
     expect(findRoute(desk.state.matrix, 3, 4)?.muted).toBe(true);
+    expect(desk.layout.zones).toHaveLength(1);
+    expect(desk.layout.zones?.[0].speakers).toEqual(desk.layout.speakers);
   });
 });

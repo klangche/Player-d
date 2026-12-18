@@ -28,7 +28,7 @@ the user and the signal. The field removes it.
 ## Layout
 
 - Header: a small kicker, a very large `Mixer` word, and a readout line
-  with inputs, outputs, sample rate, route count and zone max.
+  with inputs, outputs, sample rate, route count and zone count.
 - Field: a 32 x 32 window of the matrix with sticky `IN` row labels and
   `OUT` column numbers. A pager moves the window in blocks of 32.
 - Junction panel: the selected `IN n -> OUT m`, its level in dB, a
@@ -60,7 +60,8 @@ right. On a narrow screen the panels sit below the field.
   the fader and `Disconnect route`.
 - Slider moves save after 250 ms to `PUT /api/mixer`; the screen shows
   `Saving...`, `Saved in the zone app` or the error.
-- The zone max caps every route. The header shows the max so the cap is
+- Each route is capped by the master level of the zone that owns its
+  output. The header shows the zone count so the multi-zone layout is
   visible.
 - The matrix is a real grid of buttons with labels and titles. The map
   and patch list give keyboard and screen reader users a second way to
@@ -71,7 +72,7 @@ right. On a narrow screen the panels sit below the field.
 - Live mode reads `GET /api/mixer` and writes `PUT /api/mixer`. The
   audio loop reads the matrix on the next block.
 - Test build (zone app not reachable): the screen shows a 256 x 256 mock
-  desk with routes in several blocks. It says `Mock desk` and `Local
-  only`; changes stay in the browser.
+  desk with routes in several blocks and one mock zone. It says `Mock
+  desk` and `Local only`; changes stay in the browser.
 - Not verified on real Dante hardware: the matrix math is unit tested,
   but no audio has passed through Inferno in this change.
