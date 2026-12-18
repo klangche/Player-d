@@ -266,3 +266,68 @@ export async function saveZoneGroups(state: ZoneGroups, fetcher: typeof fetch = 
   if (!response.ok) throw await failure("Save linked zones", response);
   return (await response.json()) as ZoneGroups;
 }
+
+/** Where the next linked zone sits: north, south, east or west. */
+export type LinkDirection = "north" | "south" | "east" | "west";
+
+/** One zone with its place in the building. Matches the zone app `PlaceZone`. */
+export interface PlaceZone {
+  slug: string;
+  building: string;
+  floor: string;
+  room: string;
+  zone: string;
+  /** Room map file name in the maps folder. Empty = no map. */
+  map: string;
+  direction: LinkDirection;
+  /** Position on the floor plan in percent (0..100). Null = auto place. */
+  x: number | null;
+  y: number | null;
+}
+
+/** One floor plan image. Matches the zone app `FloorPlan`. */
+export interface FloorPlan {
+  building: string;
+  floor: string;
+  map: string;
+}
+
+/** Matches the zone app `PlaceState`. */
+export interface PlaceState {
+  zones: PlaceZone[];
+  plans: FloorPlan[];
+}
+
+export async function fetchPlaces(fetcher: typeof fetch = fetch): Promise<PlaceState> {
+  const response = await fetcher("/api/places");
+  if (!response.ok) throw await failure("Load places", response);
+  const body = (await response.json()) as Partial<PlaceState>;
+  return { zones: body.zones ?? [], plans: body.plans ?? [] };
+}
+
+/** Replaces the whole place state. Returns the state from the zone app. */
+export async function savePlaces(state: PlaceState, fetcher: typeof fetch = fetch): Promise<PlaceState> {
+  const response = await fetcher("/api/places", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(state),
+  });
+  if (!response.ok) throw await failure("Save places", response);
+  return (await response.json()) as PlaceState;
+}
+
+/** Uploads one room map or floor plan. Returns the saved file name. */
+export async function uploadPlaceMap(
+  key: string,
+  file: File,
+  fetcher: typeof fetch = fetch,
+): Promise<{ name: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetcher(`/api/places/maps?key=${encodeURIComponent(key)}`, {
+    method: "POST",
+    body: form,
+  });
+  if (!response.ok) throw await failure("Upload map", response);
+  return (await response.json()) as { name: string };
+}

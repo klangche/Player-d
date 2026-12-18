@@ -1,6 +1,18 @@
 # Plan to finish Player-d (v0.4)
 
 Status: proposal for owner sign-off. Date: 2026-12-13.
+
+Owner decision, 2026-12-18: one VM or LXC container runs the complete
+system. One VM supports multiple speakers and, in practice, unlimited
+rooms, floors and zones. The separate controller service in section 3,
+the "one zone per VM" rule in section 2 and D2 are replaced by this:
+the one app owns every building, floor, room and zone. Every zone has a
+building, floor, room and zone name (required on new and edited zones),
+a room map, an optional floor plan per floor with rooms placed on it,
+and a link direction (north, south, east or west). Linked zones sit next
+to each other with no gap; other rooms wrap side by side or underneath
+as space fits. Built so far: places and room maps/floor plans
+(`/api/places`, `/api/places/maps`, Places screen).
 This document is the input for the v0.4 plan issue. Each milestone
 below becomes one plan issue with sub-issues, one branch and one pull
 request per step (AGENTS.md section 6).

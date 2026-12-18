@@ -1,7 +1,9 @@
-# Installing one zone on a VM or LXC container
+# Installing Player-d on a VM or LXC container
 
-Player-d runs one zone per Linux VM or LXC container. This guide
-installs one zone on a Debian or Ubuntu machine, VM or LXC container.
+One Linux VM or LXC container runs the complete Player-d system for a
+whole site: every building, floor, room and zone, and all Dante
+speakers. This guide installs it on a Debian or Ubuntu machine, VM or
+LXC container.
 
 ## VM or LXC?
 
@@ -32,9 +34,10 @@ images.
   large channel counts.
 - An account and hardware for live Spotify and AirPlay checks.
 
-One zone per VM or LXC container. Two zones need two machines, because
-each zone runs its own PTP clock and its own Dante device. The zone
-settings are in the web page, not in the install command.
+One VM or LXC container per site. Rooms, floors, buildings and zones
+are added in the web page under Places; you do not install one machine
+per zone. The install command only sets the machine's Dante name, NIC
+and channels.
 
 ## Install the package (.deb)
 
@@ -71,7 +74,8 @@ An upgrade with `dpkg -i` keeps the config files and the state folder.
 Every beta pre-release and release also attaches a Debian 12 VM image:
 `player-d-zone-<version>-amd64.qcow2`. It has the .NET 8 runtime and the
 zone package installed, the zone service enabled and cloud-init in place.
-Upload it once to Proxmox as a VM template, then clone one VM per zone.
+Upload it once to Proxmox as a VM template, then clone one VM for your
+site.
 
 Upload `player-d-zone-<version>-amd64.qcow2` to the Proxmox host, for
 example with `scp`, then run these commands on the host. Replace `900`
@@ -91,14 +95,14 @@ Use the Cloud-Init tab in the Proxmox web page instead of the `qm set`
 login line if you prefer to set the user, password or SSH key there. The
 image user is `debian`.
 
-Clone one VM per zone:
+Clone one VM for the site:
 
 ```sh
-qm clone 900 101 --name zone-kitchen --full
+qm clone 900 101 --name player-d --full
 ```
 
 Start the clone. On first boot cloud-init sets the host name, the login
-and DHCP. Then set up the zone:
+and DHCP. Then set up the machine:
 
 ```sh
 ssh debian@<vm-ip>
@@ -279,16 +283,18 @@ The installer keeps the state folder and `/etc/player-d/zone.env`.
 ## Data and secrets
 
 - Zone settings and state live in `/var/lib/player-d` (`zone.json`,
-  `dante.json`, `groups.json`, `mixer.json`, `levels.json`, `auth.json`).
-  An older install that already has `/config` keeps using it. Back up that
-  folder.
+  `dante.json`, `groups.json`, `mixer.json`, `levels.json`, `places.json`,
+  `auth.json`, and room maps and floor plans in `maps/`). An older install
+  that already has `/config` keeps using it. Back up that folder.
 - No secret is needed to start. The app generates the admin password on
   the first start.
 - A license key is entered in Settings, not in this file.
 
 ## Limits
 
-- One zone per VM or LXC container.
+- One VM or LXC container per site. Rooms, floors, buildings and zones
+  are unlimited in the web page; the network and the Dante devices set
+  the real limit.
 - Live Dante, Spotify and AirPlay playback need hardware and accounts.
   These checks were not run.
 - The LXC capability and macvlan settings are a starting point. Adjust

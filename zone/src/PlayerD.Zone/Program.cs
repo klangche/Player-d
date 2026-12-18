@@ -36,6 +36,12 @@ var danteStore = new DanteStore(danteFile);
 var groupsFile = StateFile("PLAYERD_GROUPS_FILE", "groups.json");
 var groupStore = new GroupStore(groupsFile);
 
+// Site layout: every zone with its building, floor and room, room maps
+// and floor plans. One app runs the whole site, so this has no fixed size.
+var placesFile = StateFile("PLAYERD_PLACES_FILE", "places.json");
+var placeStore = new PlaceStore(placesFile, zoneStore.Current.Name);
+var mapsDir = StateFile("PLAYERD_MAPS_DIR", "maps");
+
 // Mixer levels.
 var mixerFile = StateFile("PLAYERD_MIXER_FILE", "mixer.json");
 var mixerStore = new MixerStore(mixerFile);
@@ -329,6 +335,60 @@ app.MapPut("/api/groups", (ZoneGroupState state) =>
 {
     var err = groupStore.Replace(state);
     return err != null ? Results.BadRequest(new { error = err }) : Results.Ok(groupStore.Current);
+});
+
+// ---- Places (buildings, floors, rooms, zone layout) endpoints ----
+
+// GET /api/places – every zone place and every floor plan.
+app.MapGet("/api/places", () => Results.Ok(placeStore.Current));
+
+// PUT /api/places – replace the whole place state. Building, floor, room
+// and zone name are required for every zone.
+app.MapPut("/api/places", (PlaceState state) =>
+{
+    var err = placeStore.Replace(state);
+    return err != null ? Results.BadRequest(new { error = err }) : Results.Ok(placeStore.Current);
+});
+
+// POST /api/places/maps?key=room-<slug> or floor-<building>-<floor>
+// Upload one room map or floor plan image (PNG, JPG or WebP, up to 5 MB).
+app.MapPost("/api/places/maps", async (HttpContext context) =>
+{
+    var key = PlaceStore.SafeMapName(context.Request.Query["key"]);
+    if (key.Length == 0) return Results.BadRequest(new { error = "A map key is required." });
+    if (!context.Request.HasFormContentType) return Results.BadRequest(new { error = "Send the image as a form file." });
+    var form = await context.Request.ReadFormAsync();
+    var file = form.Files.FirstOrDefault();
+    if (file is null || file.Length == 0) return Results.BadRequest(new { error = "Pick an image file." });
+    if (file.Length > 5 * 1024 * 1024) return Results.BadRequest(new { error = "The image is larger than 5 MB." });
+    var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+    if (extension is not (".png" or ".jpg" or ".jpeg" or ".webp"))
+    {
+        return Results.BadRequest(new { error = "Use a PNG, JPG or WebP image." });
+    }
+    var name = key + extension;
+    Directory.CreateDirectory(mapsDir);
+    await using (var stream = File.Create(Path.Combine(mapsDir, name)))
+    {
+        await file.CopyToAsync(stream);
+    }
+    return Results.Ok(new { name });
+});
+
+// GET /api/places/maps/{name} – serve a saved room map or floor plan.
+app.MapGet("/api/places/maps/{name}", (string name) =>
+{
+    var safe = PlaceStore.SafeMapName(name);
+    var path = Path.Combine(mapsDir, safe);
+    if (safe.Length == 0 || !File.Exists(path)) return Results.NotFound();
+    var type = Path.GetExtension(safe) switch
+    {
+        ".png" => "image/png",
+        ".jpg" or ".jpeg" => "image/jpeg",
+        ".webp" => "image/webp",
+        _ => "application/octet-stream",
+    };
+    return Results.File(path, type);
 });
 
 // ---- The WebGUI (built React app in wwwroot); unknown paths fall back to index.html so client-side routes work.

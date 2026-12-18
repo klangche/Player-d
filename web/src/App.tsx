@@ -3,6 +3,7 @@ import { fetchAuthStatus, signOut } from "./api";
 import { StoreProvider } from "./store";
 import { Link, NavIcon, TestBuild, usePath } from "./ui";
 import { Zones } from "./screens/Zones";
+import { Places } from "./screens/Places";
 import { ZoneView } from "./screens/ZoneView";
 import { Patch } from "./screens/Patch";
 import { Settings } from "./screens/Settings";
@@ -28,6 +29,9 @@ function Screen({ path }: { path: string }) {
   if (path === "/setup/dante") {
     return <Patch />;
   }
+  if (path === "/places") {
+    return <Places />;
+  }
   if (path === "/settings") {
     return <Settings />;
   }
@@ -52,6 +56,10 @@ function Shell({ path }: { path: string }) {
           <Link to="/" className={isTab(path, "/") ? "active" : ""}>
             <NavIcon name="zones" />
             Zones
+          </Link>
+          <Link to="/places" className={isTab(path, "/places") ? "active" : ""}>
+            <NavIcon name="places" />
+            Places
           </Link>
           <Link to="/setup/dante" className={isTab(path, "/setup") ? "active" : ""}>
             <NavIcon name="setup" />

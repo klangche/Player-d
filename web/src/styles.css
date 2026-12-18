@@ -1426,6 +1426,160 @@ select {
   font-size: 15px;
 }
 
+/* ---- Places: buildings, floors, rooms, maps and zone layout ---- */
+.places-hint {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.places-floors {
+  margin-top: 10px;
+}
+
+.places-floor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 18px 0 12px;
+}
+
+.places-floor-head .section-title {
+  margin: 0;
+}
+
+.file-input {
+  display: none;
+}
+
+.file-input-visible {
+  padding: 6px;
+}
+
+.floor-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.floor-flow .floor-unit {
+  display: inline-flex;
+  gap: 0;
+}
+
+.floor-unit.is-linked {
+  overflow: hidden;
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.floor-unit.is-linked .room-tile {
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.floor-plan {
+  position: relative;
+  width: 100%;
+  min-height: 420px;
+  aspect-ratio: 4 / 3;
+  background-color: var(--surface);
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.floor-plan > .floor-unit {
+  position: absolute;
+  display: flex;
+  gap: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.room-tile {
+  display: flex;
+  flex-direction: column;
+  width: 150px;
+  background: var(--surface);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.room-map {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 96px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.room-map img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.room-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px 6px;
+}
+
+.room-zone {
+  font-size: 15px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-text small {
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-edit {
+  margin: 6px 12px 12px;
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+.room-tile.is-unset {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bang) 50%, transparent);
+}
+
+.places-unset {
+  margin-top: 26px;
+}
+
+.place-form .field {
+  margin-top: 12px;
+}
+
+.place-delete {
+  margin-top: 14px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

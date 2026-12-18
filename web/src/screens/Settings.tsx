@@ -208,6 +208,13 @@ export function Settings() {
             </dd>
           </div>
           <div>
+            <dt>Places (buildings, floors, rooms)</dt>
+            <dd>
+              {store.places.length} zones · {store.plans.length} floor plans
+              {store.placesLive === true ? ", saved in /var/lib/player-d/places.json" : store.placesLive === false ? ", mock only" : ", checking…"}
+            </dd>
+          </div>
+          <div>
             <dt>Zone levels and active source</dt>
             <dd>
               {store.levelsLive === true ? "saved in /config/levels.json" : store.levelsLive === false ? "mock only" : "checking…"}

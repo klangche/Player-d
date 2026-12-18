@@ -1,10 +1,11 @@
 # Player-d
 
-Player-d is a multi-room audio system for Dante speakers, in the spirit
-of Sonos. It runs as one zone per Linux VM or LXC container: a virtual
-Dante soundcard, a mixer per zone, a built-in Dante controller, and
-Spotify Connect and AirPlay per zone. Everything is controlled from a
-web interface.
+Player-d is a complete multi-room audio system for Dante speakers, in
+the spirit of Sonos. One Linux VM or LXC container runs the whole
+system: every building, floor, room and zone, a mixer per zone, a
+built-in Dante controller, and Spotify Connect and AirPlay per zone.
+One VM supports multiple speakers and, in practice, unlimited rooms,
+floors and zones. Everything is controlled from one web interface.
 
 Intended use: showrooms, stores and homes.
 
@@ -29,7 +30,9 @@ The data is the test build's mock data.
 
 | Feature | Flag | Note |
 | ------- | ---- | ---- |
-| Zones list and zone view | Ready | Mock list; the levels and the active source save in the zone app. |
+| Zones list and zone view | Ready | The zone list and names come from the places in the zone app when it answers; speakers, sources and now playing are mock data. |
+| Buildings, floors, rooms and zones | Ready | Building, floor, room and zone name are required for every new or edited zone. Saved in /var/lib/player-d/places.json in the zone app. |
+| Room maps, floor plans and room layout | Ready | Room maps and floor plans (PNG, JPG or WebP, up to 5 MB) save in /var/lib/player-d/maps. Linked zones sit next to each other with no gap in the chosen direction (north, south, east or west); other rooms wrap side by side or underneath. |
 | Max, source, speaker levels in dB | Ready | Saved in /config/levels.json in the zone app, with the active source. Zone max limits sources and speakers. |
 | Dante Rx patch table and rules | Ready | Saved in /config/dante.json in the zone app; nothing is sent to a device yet. |
 | Dante Tx (inputs into a zone) | Ready | Speaker mapped per Dante device; free zone grouping |
@@ -47,6 +50,16 @@ The data is the test build's mock data.
 
 ## Features
 
+- One VM or LXC container runs the complete system: multiple speakers
+  and, in practice, unlimited rooms, floors and zones
+- Buildings, floors, rooms and zones: Building > Floor > Room > Zone.
+  Building, floor, room and zone name are required for every new or
+  edited zone
+- Room maps and floor plans: upload a map per room and a floor plan per
+  floor, then drag rooms to their place on the plan. Without a floor
+  plan, rooms wrap side by side or underneath as space fits
+- Linked zones sit next to each other with no gap, in the direction you
+  pick: north, south, east or west
 - Virtual Dante soundcard, up to 256 x 256 channels
 - Built-in Dante controller: patch speakers (and Dante inputs) into
   zones once; everything else is done per zone
@@ -56,18 +69,18 @@ The data is the test build's mock data.
 - "All zones": a built-in zone that plays to every zone at once
 - Per zone: a Spotify Connect device and an AirPlay target, named after
   the zone. Tidal Connect is not in v1; Tidal users can use AirPlay.
-- Own web address per zone: each zone answers on its own IP and port,
-  and a zone is also at `<host>:<port>/z/<zone>`. A combined
-  (linked) zone has its own address, `<host>:<port>/g/<slug>`. mDNS
-  names (`<zone>.player-d.local`) come with the main app.
+- Own web address per zone: a zone is at `<host>:<port>/z/<zone>`.
+  A combined (linked) zone has its own address,
+  `<host>:<port>/g/<slug>`. mDNS names (`<zone>.player-d.local`) come
+  with the main app.
 - Login: every installation generates a unique password, printed once in
   the log, which must be changed at the first login
 - Lifetime license per company, verified offline, unlimited use
 
 ## Install
 
-Player-d now runs one zone per Linux VM or LXC container. There is no
-Docker stack. Install one zone with the installer:
+Player-d runs on Linux. One VM or LXC container runs the complete
+system for a whole site. Install it with the installer:
 
 ```
 git clone https://github.com/klangche/Player-d
@@ -78,24 +91,30 @@ sudo sh install/install-zone.sh
 Or install the `.deb` from the latest beta pre-release or release
 (amd64 or arm64), then run `sudo player-d-zone setup`. Releases also
 attach a Proxmox VM image (`player-d-zone-<version>-amd64.qcow2`) for
-cloning one VM per zone.
+one VM per site.
 
 Details: [docs/install.md](docs/install.md) (VM and LXC setup, package
 install, settings, checks, update).
 
-One zone per machine. Add a zone by creating another VM or LXC
-container and running the installer again.
+After the install, open the web page. Add your buildings, floors, rooms
+and zones in Places, and patch your Dante speakers in Setup. One VM or
+LXC container covers the whole site.
 
 ## Usage
 
-1. Open the Dante controller and patch speakers into zones.
-2. Open a zone: pick a source, set the master level and each speaker's
+1. In Places, add each zone: building, floor, room and zone name. Upload
+   a room map per room and a floor plan per floor, and drag rooms to
+   their place.
+2. Link zones to play together. Linked zones sit next to each other on
+   the floor with no gap; pick north, south, east or west.
+3. Open the Dante controller and patch speakers into zones.
+4. Open a zone: pick a source, set the master level and each speaker's
    level.
-3. Play from the Spotify or AirPlay app to the zone's name.
+5. Play from the Spotify or AirPlay app to the zone's name.
 
 ## Platforms
 
-- One zone per Linux VM or LXC container: [docs/install.md](docs/install.md)
+- One VM or LXC container per site: [docs/install.md](docs/install.md)
 - Debian 12 or Ubuntu 24.04, amd64 or arm64
 
 ## Development

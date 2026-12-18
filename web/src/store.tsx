@@ -15,16 +15,21 @@ import {
   fetchDanteDevices,
   fetchDantePatch,
   fetchLevels,
+  fetchPlaces,
   fetchZoneGroups,
   mapDanteSpeaker,
   removeDanteDevice,
   saveLevels,
+  savePlaces,
   saveZoneGroups,
   unmapDanteSpeaker,
+  uploadPlaceMap,
   type DanteDevice,
   type DanteMap,
+  type FloorPlan,
   type LevelsState,
   type LinkedZone,
+  type PlaceZone,
   type ZoneGroups,
   type ZoneLevels,
   type ZoneLink,
@@ -49,6 +54,7 @@ import {
   type ZoneGroup,
 } from "./mock";
 import { clampDb } from "./volume";
+import { missingPlaceFields, seedPlaces } from "./places";
 
 export type AnyZone = Zone | ZoneGroup;
 
@@ -69,15 +75,35 @@ export interface Store {
   levelsLive: boolean | null;
   /** Why the levels are not saved in the zone app. */
   levelsError: string | null;
+  /** Every zone with its building, floor, room, map and floor position. */
+  places: PlaceZone[];
+  /** One floor plan per building and floor. */
+  plans: FloorPlan[];
+  /** true = places save in places.json in the zone app. */
+  placesLive: boolean | null;
+  /** Why the places are not saved in the zone app. */
+  placesError: string | null;
   zone(slug: string): Zone | undefined;
   group(slug: string): ZoneGroup | undefined;
+  /** The saved place for a zone slug. */
+  place(slug: string): PlaceZone | undefined;
   /** Real zones plus named groups ("All zones" first), for lists. */
   allZones(): AnyZone[];
   isGroup(slug: string): boolean;
   setZone(slug: string, change: Partial<Zone>): void;
   setGroup(slug: string, change: Partial<ZoneGroup>): void;
-  renameZone(slug: string, name: string): void;
+  renameZone(slug: string, name: string): Promise<string | null>;
   renameGroup(slug: string, name: string): void;
+  /** Saves a place, new or edited. Building, floor, room and zone name are required. */
+  savePlace(next: PlaceZone): Promise<string | null>;
+  /** Deletes a zone place. The typed name and "delete" must match. */
+  deletePlace(slug: string, typedName: string, confirm: string): Promise<string | null>;
+  /** Saves the floor plan for one building and floor. */
+  savePlan(plan: FloorPlan): Promise<string | null>;
+  /** Uploads one room map or floor plan. Returns the saved name, or an error. */
+  uploadMap(key: string, file: File): Promise<{ name?: string; error?: string }>;
+  /** Moves a layout unit (one room or linked rooms) on the floor plan, in percent. */
+  movePlaces(slugs: string[], x: number, y: number): void;
   setZoneGroup(zoneSlug: string, groupSlug: string): void;
   createGroup(name: string, zoneSlugs: string[]): string;
   unlinkGroup(groupSlug: string): void;
@@ -214,6 +240,27 @@ function syncSpeakers(zones: Zone[], devices: Device[], patch: PatchRow[]): Zone
   });
 }
 
+/** Rebuilds the zone list from the saved places, keeping speaker state. */
+function applyPlaces(places: PlaceZone[], zones: Zone[]): Zone[] {
+  const old = new Map(zones.map((zone) => [zone.slug, zone]));
+  return places.map((place) => {
+    const base = old.get(place.slug);
+    if (base) {
+      return { ...base, name: place.zone || base.name };
+    }
+    return {
+      slug: place.slug,
+      name: place.zone || place.room || place.slug,
+      master: -12,
+      muted: false,
+      active: "dante" as SourceKind,
+      sources: [{ kind: "dante" as SourceKind, level: -12, muted: false }],
+      speakers: [],
+      playing: {},
+    };
+  });
+}
+
 /** The zone app stores linked zones and links; sources stay in memory. */
 function groupsPayload(groups: ZoneGroup[], zones: Zone[]): ZoneGroups {
   return {
@@ -265,12 +312,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [groupsError, setGroupsError] = useState<string | null>(null);
   const [levelsLive, setLevelsLive] = useState<boolean | null>(null);
   const [levelsError, setLevelsError] = useState<string | null>(null);
+  const [places, setPlaces] = useState<PlaceZone[]>(seedPlaces);
+  const [plans, setPlans] = useState<FloorPlan[]>([]);
+  const [placesLive, setPlacesLive] = useState<boolean | null>(null);
+  const [placesError, setPlacesError] = useState<string | null>(null);
+  const placesRef = useRef(places);
+  placesRef.current = places;
+  const plansRef = useRef(plans);
+  plansRef.current = plans;
   const zonesRef = useRef(zones);
   zonesRef.current = zones;
   const groupsRef = useRef(groups);
   groupsRef.current = groups;
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const levelsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const placesTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /** Saves the places in the zone app. Floor drags are batched. */
+  function queueSavePlaces(nextPlaces: PlaceZone[], nextPlans: FloorPlan[]) {
+    if (placesLive !== true) return;
+    if (placesTimer.current) clearTimeout(placesTimer.current);
+    placesTimer.current = setTimeout(() => {
+      void savePlaces({ zones: nextPlaces, plans: nextPlans })
+        .then(() => setPlacesError(null))
+        .catch((error) => setPlacesError(messageOf(error)));
+    }, 300);
+  }
 
   /** Saves the linked zones in the zone app. Slider moves are batched. */
   function queueSaveGroups(nextGroups: ZoneGroup[], nextZones: Zone[]) {
@@ -288,6 +355,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     levelsTimer.current = setTimeout(() => {
       void saveLevels(levelsPayload(nextZones)).catch((error) => setLevelsError(messageOf(error)));
     }, 300);
+  }
+
+  async function loadPlaces() {
+    try {
+      const state = await fetchPlaces();
+      const nextZones = applyPlaces(state.zones, zonesRef.current);
+      zonesRef.current = nextZones;
+      setPlaces(state.zones);
+      setPlans(state.plans);
+      setZones(nextZones);
+      setPlacesLive(true);
+      setPlacesError(null);
+    } catch (error) {
+      setPlacesLive(false);
+      setPlacesError(messageOf(error));
+    }
   }
 
   async function loadLevels() {
@@ -335,9 +418,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    void loadDante();
-    void loadGroups();
-    void loadLevels();
+    void (async () => {
+      // The places give the zone list; levels, groups and Dante map onto it.
+      await loadPlaces();
+      await Promise.all([loadDante(), loadGroups(), loadLevels()]);
+    })();
     // Run once on load; the loaders read the current zones through zonesRef.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -361,6 +446,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const findZone = (slug: string) => zones.find((zone) => zone.slug === slug);
     const findGroup = (slug: string) => groups.find((group) => group.slug === slug);
 
+    /** Saves the whole place state in the zone app (or in memory in the mock). */
+    const writePlaces = async (nextPlaces: PlaceZone[], nextPlans: FloorPlan[]): Promise<string | null> => {
+      if (placesLive === true) {
+        try {
+          const saved = await savePlaces({ zones: nextPlaces, plans: nextPlans });
+          setPlaces(saved.zones ?? []);
+          setPlans(saved.plans ?? []);
+          setZones((current) => applyPlaces(saved.zones ?? [], current));
+          setPlacesError(null);
+          return null;
+        } catch (error) {
+          const message = messageOf(error);
+          setPlacesError(message);
+          return message;
+        }
+      }
+      setPlaces(nextPlaces);
+      setPlans(nextPlans);
+      setZones((current) => applyPlaces(nextPlaces, current));
+      return null;
+    };
+
     /** Apply a device + map change, and rebuild the speaker lists. */
     const applyDante = (nextDevices: Device[], nextPatch: PatchRow[]) => {
       setDevices(nextDevices);
@@ -379,8 +486,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       groupsError,
       levelsLive,
       levelsError,
+      places,
+      plans,
+      placesLive,
+      placesError,
       zone: findZone,
       group: findGroup,
+      place: (slug) => places.find((item) => item.slug === slug),
       allZones: () => [...groups, ...zones],
       isGroup: (slug) => Boolean(findGroup(slug)),
       setZone: updateZone,
@@ -389,10 +501,79 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setGroups(next);
         queueSaveGroups(next, zones);
       },
-      renameZone: (slug, name) => {
+      renameZone: async (slug, name) => {
         const clean = name.trim();
-        if (!clean) return;
-        setZones((current) => current.map((zone) => (zone.slug === slug ? { ...zone, name: clean } : zone)));
+        if (!clean) return "Zone name is required.";
+        const place = places.find((item) => item.slug === slug);
+        if (!place) {
+          setZones((current) => current.map((zone) => (zone.slug === slug ? { ...zone, name: clean } : zone)));
+          return null;
+        }
+        if (place.zone === clean) return null;
+        if (places.some((item) => item.slug !== slug && item.zone.trim().toLowerCase() === clean.toLowerCase())) {
+          return "A zone with this name already exists.";
+        }
+        return writePlaces(places.map((item) => (item.slug === slug ? { ...item, zone: clean } : item)), plans);
+      },
+      savePlace: async (next) => {
+        const missing = missingPlaceFields(next);
+        if (missing.length > 0) return `Required: ${missing.join(", ")}.`;
+        const clean: PlaceZone = {
+          ...next,
+          building: next.building.trim(),
+          floor: next.floor.trim(),
+          room: next.room.trim(),
+          zone: next.zone.trim(),
+        };
+        const exists = places.some((item) => item.slug === clean.slug);
+        if (places.some((item) => item.slug !== clean.slug && item.zone.trim().toLowerCase() === clean.zone.toLowerCase())) {
+          return "A zone with this name already exists.";
+        }
+        // Linked zones share one direction: it sets where the next room sits.
+        const group = zones.find((zone) => zone.slug === clean.slug)?.groupSlug;
+        const linked = group && group !== "all-zones"
+          ? new Set(zones.filter((zone) => zone.groupSlug === group).map((zone) => zone.slug))
+          : new Set<string>();
+        linked.add(clean.slug);
+        const nextPlaces = exists
+          ? places.map((item) =>
+              item.slug === clean.slug
+                ? clean
+                : linked.has(item.slug)
+                  ? { ...item, direction: clean.direction }
+                  : item,
+            )
+          : [...places.map((item) => (linked.has(item.slug) ? { ...item, direction: clean.direction } : item)), clean];
+        return writePlaces(nextPlaces, plans);
+      },
+      deletePlace: async (slug, typedName, confirm) => {
+        const target = places.find((item) => item.slug === slug);
+        if (!target) return "Zone not found.";
+        if (confirm !== "delete") return "Type delete to confirm.";
+        if (typedName.trim() !== target.zone) return "Zone name does not match. The zone was not deleted.";
+        return writePlaces(places.filter((item) => item.slug !== slug), plans);
+      },
+      savePlan: async (plan) => {
+        if (!plan.building.trim() || !plan.floor.trim() || !plan.map) return "A floor plan needs a building, a floor and an image.";
+        const clean = { building: plan.building.trim(), floor: plan.floor.trim(), map: plan.map };
+        const nextPlans = [...plans.filter((item) => !(item.building === clean.building && item.floor === clean.floor)), clean];
+        return writePlaces(places, nextPlans);
+      },
+      uploadMap: async (key, file) => {
+        if (placesLive === true) {
+          try {
+            const { name } = await uploadPlaceMap(key, file);
+            return { name };
+          } catch (error) {
+            return { error: messageOf(error) };
+          }
+        }
+        return { name: URL.createObjectURL(file) };
+      },
+      movePlaces: (slugs, x, y) => {
+        const nextPlaces = places.map((item) => (slugs.includes(item.slug) ? { ...item, x, y } : item));
+        setPlaces(nextPlaces);
+        queueSavePlaces(nextPlaces, plans);
       },
       renameGroup: (slug, name) => {
         const clean = name.trim();
@@ -585,7 +766,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [zones, groups, devices, patch, danteLive, danteError, groupsLive, groupsError, levelsLive, levelsError]);
+  }, [zones, groups, devices, patch, danteLive, danteError, groupsLive, groupsError, levelsLive, levelsError, places, plans, placesLive, placesError]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

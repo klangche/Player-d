@@ -52,6 +52,7 @@ same entries in a left rail. The other screens below are not tabs.
 | Screen   | Route              | Content                              |
 | -------- | ------------------ | ------------------------------------ |
 | Zones    | `/`                | zone cards with now playing, volume  |
+| Places   | `/places`          | buildings, floors, rooms, maps, layout |
 | Zone     | `/z/:slug`         | zone view (section 4)                |
 | Combined zone | `/g/:slug`    | one zone view for a linked group     |
 | Setup    | `/setup/dante`     | Dante controller (section 5)         |
@@ -200,12 +201,26 @@ v Mic-in  192.168.1.40 48k | Amp-1 Rx 3        Kitchen     Ceiling        Mono L
 - Manual entry (device name + channel) is available when discovery is
   incomplete.
 
-Each zone app is one zone. The Dante name, NIC and channel count come
-from `/etc/player-d/zone.env` (see `docs/install.md`); the zone name,
-speakers and levels are set in the GUI. A new zone has the name `Zone`
-until you set one. Adding a zone means creating another VM or container
-and running the installer, not filling a free slot. Delete asks for the
-exact zone name.
+One VM or LXC container runs the complete system: every building, floor,
+room and zone, and all Dante speakers. The Dante name, NIC and channel
+count come from `/etc/player-d/zone.env` (see `docs/install.md`); the
+places, speakers and levels are set in the GUI.
+
+**Places** (`/places`) is the building, floor, room and zone menu:
+
+- Every zone has a building, a floor, a room and a zone name. These four
+  fields are required for every new or edited zone; a zone without them
+  shows "Not set" until it is edited.
+- One room map per room (PNG, JPG or WebP, up to 5 MB) and one floor plan
+  per building and floor. On a floor plan, drag each room to its place
+  on the plan; linked rooms move together.
+- Linked zones sit next to each other with no gap, in the chosen
+  direction: north, south, east or west. Without a floor plan, rooms
+  wrap side by side or underneath as space fits, and linked rooms still
+  have no gap.
+- Delete asks for the exact zone name.
+- One VM or container covers the whole site. Rooms, floors, buildings and
+  zones have no fixed limit.
 
 ## 6. Settings
 
