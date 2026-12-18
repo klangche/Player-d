@@ -9,7 +9,8 @@ public class MixerApiTests(ZoneAppFactory factory)
     : IClassFixture<ZoneAppFactory>
 {
     private record MixerValue(int Level, bool Muted);
-    private record State(int Master, bool Muted, Dictionary<string, MixerValue> Sources, Dictionary<string, MixerValue> Speakers);
+    private record Route(int Input, int Output, int Level, bool Muted);
+    private record State(int Master, bool Muted, Dictionary<string, MixerValue> Sources, Dictionary<string, MixerValue> Speakers, List<Route> Matrix);
     private record Layout(int TxChannels, int RxChannels, string DeviceName);
     private record Audio(bool Running);
     private record Mixer(State State, Layout Layout, Audio Audio);
@@ -47,6 +48,10 @@ public class MixerApiTests(ZoneAppFactory factory)
             {
                 ["sp-1"] = new { level = -40, muted = false },
             },
+            matrix = new[]
+            {
+                new { input = 2, output = 4, level = -6, muted = false },
+            },
         });
 
         Assert.Equal(HttpStatusCode.OK, save.StatusCode);
@@ -54,8 +59,13 @@ public class MixerApiTests(ZoneAppFactory factory)
         Assert.Equal(-20, saved!.Master);
         Assert.True(saved.Sources["dante"].Muted);
         Assert.Equal(-40, saved.Speakers["sp-1"].Level);
+        Assert.Single(saved.Matrix);
+        Assert.Equal(2, saved.Matrix[0].Input);
+        Assert.Equal(4, saved.Matrix[0].Output);
+        Assert.Equal(-6, saved.Matrix[0].Level);
 
         var read = await client.GetFromJsonAsync<Mixer>("/api/mixer");
         Assert.Equal(-20, read!.State.Master);
+        Assert.Single(read.State.Matrix);
     }
 }

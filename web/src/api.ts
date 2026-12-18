@@ -331,3 +331,81 @@ export async function uploadPlaceMap(
   if (!response.ok) throw await failure("Upload map", response);
   return (await response.json()) as { name: string };
 }
+
+/** One crosspoint in the Dante matrix: input (RX) feeds output (TX), 1..256. */
+export interface MixerRoute {
+  input: number;
+  output: number;
+  level: number;
+  muted: boolean;
+}
+
+/** Mixer state from /api/mixer. Matches the zone app `MixerState`. */
+export interface MixerState {
+  master: number;
+  muted: boolean;
+  sources: Record<string, MixerLevel>;
+  speakers: Record<string, MixerLevel>;
+  matrix: MixerRoute[];
+}
+
+/** One speaker output slot on the zone's Dante device. */
+export interface SpeakerOut {
+  id: string;
+  label: string;
+  channels: number;
+  startChannel: number;
+}
+
+/** Channel layout from /api/mixer. Matches the zone app `MixerLayout`. */
+export interface MixerLayout {
+  speakers: SpeakerOut[];
+  txChannels: number;
+  rxChannels: number;
+  deviceName: string;
+  sampleRate: number;
+}
+
+/** Levels, layout and audio status from /api/mixer. */
+export interface MixerResponse {
+  state: MixerState;
+  layout: MixerLayout;
+  audio: { running: boolean; error: string | null };
+}
+
+export async function fetchMixer(fetcher: typeof fetch = fetch): Promise<MixerResponse> {
+  const response = await fetcher("/api/mixer");
+  if (!response.ok) throw await failure("Load mixer", response);
+  const body = (await response.json()) as Partial<MixerResponse>;
+  if (!body.state || !body.layout) throw new Error("The zone app did not answer the mixer check.");
+  const state = body.state;
+  const layout = body.layout;
+  return {
+    state: {
+      master: state.master ?? -12,
+      muted: state.muted === true,
+      sources: state.sources ?? {},
+      speakers: state.speakers ?? {},
+      matrix: Array.isArray(state.matrix) ? state.matrix : [],
+    },
+    layout: {
+      speakers: Array.isArray(layout.speakers) ? layout.speakers : [],
+      txChannels: layout.txChannels ?? 2,
+      rxChannels: layout.rxChannels ?? 2,
+      deviceName: layout.deviceName ?? "",
+      sampleRate: layout.sampleRate ?? 48000,
+    },
+    audio: { running: body.audio?.running === true, error: body.audio?.error ?? null },
+  };
+}
+
+/** Replaces the whole mixer state. Returns the state from the zone app. */
+export async function saveMixer(state: MixerState, fetcher: typeof fetch = fetch): Promise<MixerState> {
+  const response = await fetcher("/api/mixer", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(state),
+  });
+  if (!response.ok) throw await failure("Save mixer", response);
+  return (await response.json()) as MixerState;
+}

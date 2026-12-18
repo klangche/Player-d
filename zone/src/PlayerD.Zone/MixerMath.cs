@@ -73,6 +73,102 @@ public static class MixerMath
     }
 
     /// <summary>
+    /// Adds the stereo local bus (Spotify, AirPlay and, when no matrix
+    /// route exists, the old Dante sum) to one speaker slot of the TX
+    /// channel bus. A mono output sums left and right.
+    /// </summary>
+    public static void AddStereoToOutput(
+        float[] bus,
+        int frames,
+        int txChannels,
+        int start,
+        int speakerChannels,
+        float[] left,
+        float[] right,
+        double gain)
+    {
+        if (gain == 0 || frames <= 0 || txChannels <= 0 || start < 0 || start >= txChannels)
+        {
+            return;
+        }
+        var count = Math.Min(frames, Math.Min(left.Length, bus.Length / txChannels));
+        for (var frame = 0; frame < count; frame++)
+        {
+            var l = (float)(left[frame] * gain);
+            var r = (float)(right[frame] * gain);
+            var offset = frame * txChannels + start;
+            if (speakerChannels == 1)
+            {
+                bus[offset] += (l + r) * 0.5f;
+            }
+            else
+            {
+                bus[offset] += l;
+                if (start + 1 < txChannels)
+                {
+                    bus[offset + 1] += r;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds one Dante input channel (RX) to one speaker output channel
+    /// (TX). Both channel indexes are zero-based.
+    /// </summary>
+    public static void AddInputToOutput(
+        float[] bus,
+        ReadOnlySpan<byte> pcm,
+        int frames,
+        int rxChannels,
+        int inputChannel,
+        int txChannels,
+        int outputChannel,
+        double gain)
+    {
+        if (gain == 0 || frames <= 0 || rxChannels <= 0 || txChannels <= 0)
+        {
+            return;
+        }
+        if (inputChannel < 0 || inputChannel >= rxChannels || outputChannel < 0 || outputChannel >= txChannels)
+        {
+            return;
+        }
+        var count = Math.Min(frames, bus.Length / txChannels);
+        for (var frame = 0; frame < count; frame++)
+        {
+            var index = (frame * rxChannels + inputChannel) * 4;
+            if (index + 4 > pcm.Length)
+            {
+                break;
+            }
+            bus[frame * txChannels + outputChannel] += (float)(ToFloat(pcm, index) * gain);
+        }
+    }
+
+    /// <summary>Writes the TX channel bus as interleaved s32le, with clipping.</summary>
+    public static void WriteBus(Span<byte> pcm, float[] bus, int frames, int txChannels)
+    {
+        if (frames <= 0 || txChannels <= 0)
+        {
+            return;
+        }
+        var count = Math.Min(frames, bus.Length / txChannels);
+        for (var frame = 0; frame < count; frame++)
+        {
+            for (var channel = 0; channel < txChannels; channel++)
+            {
+                var offset = (frame * txChannels + channel) * 4;
+                if (offset + 4 > pcm.Length)
+                {
+                    return;
+                }
+                WriteSample(pcm, offset, bus[frame * txChannels + channel]);
+            }
+        }
+    }
+
+    /// <summary>
     /// Writes one speaker (mono or stereo) from the stereo bus into the
     /// interleaved s32le speaker output.
     /// </summary>

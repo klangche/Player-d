@@ -155,6 +155,7 @@ public sealed class MixerEngine : IDisposable
             var txBytes = new byte[PeriodFrames * Math.Max(1, layout.TxChannels) * 4];
             var left = new float[PeriodFrames];
             var right = new float[PeriodFrames];
+            var txBus = new float[PeriodFrames * Math.Max(1, layout.TxChannels)];
 
             while (!token.IsCancellationRequested)
             {
@@ -180,11 +181,15 @@ public sealed class MixerEngine : IDisposable
 
                 Array.Clear(left);
                 Array.Clear(right);
+                Array.Clear(txBus);
                 var state = _store.Current;
+                var routes = state.Matrix ?? new List<MixerRoute>();
+                var hasMatrix = routes.Count > 0;
                 var dante = state.Source("dante");
                 var danteGain = MixerMath.SourceGain(state.Master, dante.Level, state.Muted || dante.Muted);
-                if (capture != IntPtr.Zero)
+                if (capture != IntPtr.Zero && !hasMatrix)
                 {
+                    // No matrix routes yet: keep the old stereo sum as the Dante path.
                     MixerMath.AddSource(left, right, rxBytes, frames, layout.RxChannels, danteGain);
                 }
 
@@ -207,13 +212,12 @@ public sealed class MixerEngine : IDisposable
                     continue;
                 }
 
-                Array.Clear(txBytes);
                 foreach (var speaker in layout.Speakers)
                 {
                     var level = state.Speaker(speaker.Id);
                     var gain = MixerMath.SpeakerGain(state.Master, level.Level, state.Muted || level.Muted);
-                    MixerMath.WriteSpeaker(
-                        txBytes,
+                    MixerMath.AddStereoToOutput(
+                        txBus,
                         frames,
                         layout.TxChannels,
                         speaker.StartChannel,
@@ -223,6 +227,25 @@ public sealed class MixerEngine : IDisposable
                         gain);
                 }
 
+                if (capture != IntPtr.Zero && hasMatrix)
+                {
+                    foreach (var route in routes)
+                    {
+                        var gain = MixerMath.Gain(state.Master, route.Level, 0, state.Muted || route.Muted);
+                        MixerMath.AddInputToOutput(
+                            txBus,
+                            rxBytes,
+                            frames,
+                            layout.RxChannels,
+                            route.Input - 1,
+                            layout.TxChannels,
+                            route.Output - 1,
+                            gain);
+                    }
+                }
+
+                Array.Clear(txBytes);
+                MixerMath.WriteBus(txBytes, txBus, frames, layout.TxChannels);
                 var wrote = snd_pcm_writei(playback, txBytes, (ulong)frames);
                 if (wrote < 0)
                 {

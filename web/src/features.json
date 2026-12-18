@@ -17,17 +17,17 @@
   {
     "name": "Max, source, speaker levels in dB",
     "state": "works",
-    "note": "Saved in /config/levels.json in the zone app, with the active source. Zone max limits sources and speakers."
+    "note": "Saved in /config/levels.json in the zone app, with the active source. The current zone's levels feed the audio mixer. Zone max limits sources and speakers."
   },
   {
     "name": "Dante Rx patch table and rules",
     "state": "works",
-    "note": "Saved in /config/dante.json in the zone app; nothing is sent to a device yet."
+    "note": "Maps Dante speaker channels to zones. Saved in /config/dante.json in the zone app; nothing is sent to a device yet."
   },
   {
-    "name": "Dante Tx (inputs into a zone)",
+    "name": "Dante matrix mixer (256 x 256)",
     "state": "works",
-    "note": "Speaker mapped per Dante device; free zone grouping"
+    "note": "Any Dante input channel (RX) routes to any speaker output channel (TX) with a level and mute. Saved in /config/mixer.json and read by the audio loop. Subscriptions to real Dante devices are not sent yet."
   },
   {
     "name": "Zone structure editing",

@@ -3,6 +3,7 @@ import { fetchAuthStatus, signOut } from "./api";
 import { StoreProvider } from "./store";
 import { Link, NavIcon, TestBuild, usePath } from "./ui";
 import { Zones } from "./screens/Zones";
+import { Mixer } from "./screens/Mixer";
 import { Places } from "./screens/Places";
 import { ZoneView } from "./screens/ZoneView";
 import { Patch } from "./screens/Patch";
@@ -25,6 +26,9 @@ function Screen({ path }: { path: string }) {
   // A combined (linked) zone has its own address: /g/<slug>.
   if (path.startsWith("/g/")) {
     return <ZoneView slug={path.slice(3)} />;
+  }
+  if (path === "/mixer") {
+    return <Mixer />;
   }
   if (path === "/setup/dante") {
     return <Patch />;
@@ -56,6 +60,10 @@ function Shell({ path }: { path: string }) {
           <Link to="/" className={isTab(path, "/") ? "active" : ""}>
             <NavIcon name="zones" />
             Zones
+          </Link>
+          <Link to="/mixer" className={isTab(path, "/mixer") ? "active" : ""}>
+            <NavIcon name="mixer" />
+            Mixer
           </Link>
           <Link to="/places" className={isTab(path, "/places") ? "active" : ""}>
             <NavIcon name="places" />

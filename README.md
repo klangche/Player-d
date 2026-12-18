@@ -33,9 +33,9 @@ The data is the test build's mock data.
 | Zones list and zone view | Ready | The zone list and names come from the places in the zone app when it answers; speakers, sources and now playing are mock data. |
 | Buildings, floors, rooms and zones | Ready | Building, floor, room and zone name are required for every new or edited zone. Saved in /var/lib/player-d/places.json in the zone app. |
 | Room maps, floor plans and room layout | Ready | Room maps and floor plans (PNG, JPG or WebP, up to 5 MB) save in /var/lib/player-d/maps. Linked zones sit next to each other with no gap in the chosen direction (north, south, east or west); other rooms wrap side by side or underneath. |
-| Max, source, speaker levels in dB | Ready | Saved in /config/levels.json in the zone app, with the active source. Zone max limits sources and speakers. |
-| Dante Rx patch table and rules | Ready | Saved in /config/dante.json in the zone app; nothing is sent to a device yet. |
-| Dante Tx (inputs into a zone) | Ready | Speaker mapped per Dante device; free zone grouping |
+| Max, source, speaker levels in dB | Ready | Saved in /config/levels.json in the zone app, with the active source. The current zone's levels feed the audio mixer. Zone max limits sources and speakers. |
+| Dante Rx patch table and rules | Ready | Maps Dante speaker channels to zones. Saved in /config/dante.json in the zone app; nothing is sent to a device yet. |
+| Dante matrix mixer (256 x 256) | Ready | Any Dante input channel (RX) routes to any speaker output channel (TX) with a level and mute. Saved in /config/mixer.json and read by the audio loop. Subscriptions to real Dante devices are not sent yet. |
 | Zone structure editing | Ready | Name, Dante name, channels and speakers are saved in /config/zone.json. The zone env file holds the Dante name and IP; the GUI holds the rest. |
 | Zone groups (linked zones) | Ready | Any zones can link into a named combined zone. Saved in /config/groups.json in the zone app. |
 | Real health and version | Ready | Read from zone at /api/health. Health needs no login, so a monitor can check it. |
@@ -61,6 +61,8 @@ The data is the test build's mock data.
 - Linked zones sit next to each other with no gap, in the direction you
   pick: north, south, east or west
 - Virtual Dante soundcard, up to 256 x 256 channels
+- Full Dante mixer on the Mixer tab: any Dante input channel (RX) to
+  any speaker output channel (TX), with a level and mute per junction
 - Built-in Dante controller: patch speakers (and Dante inputs) into
   zones once; everything else is done per zone
 - Zones with custom names, each with its own mixer: a level per source,
@@ -108,9 +110,11 @@ LXC container covers the whole site.
 2. Link zones to play together. Linked zones sit next to each other on
    the floor with no gap; pick north, south, east or west.
 3. Open the Dante controller and patch speakers into zones.
-4. Open a zone: pick a source, set the master level and each speaker's
+4. Open the Mixer tab to route Dante inputs (RX) to speaker outputs
+   (TX) and set a level and mute per junction.
+5. Open a zone: pick a source, set the master level and each speaker's
    level.
-5. Play from the Spotify or AirPlay app to the zone's name.
+6. Play from the Spotify or AirPlay app to the zone's name.
 
 ## Platforms
 

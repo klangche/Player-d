@@ -287,11 +287,46 @@ app.MapPut("/api/mixer", (MixerState state) => Results.Ok(mixerStore.Replace(sta
 
 // ---- WebGUI zone levels ----
 
+// The web page keys levels by the zone slug (lowercase words joined by -).
+static string ZoneSlug(string name)
+{
+    var text = new string(name.ToLowerInvariant()
+        .Select(c => char.IsLetterOrDigit(c) ? c : '-')
+        .ToArray());
+    while (text.Contains("--"))
+    {
+        text = text.Replace("--", "-");
+    }
+    return text.Trim('-');
+}
+
 // GET /api/levels – the saved levels and active source per zone.
 app.MapGet("/api/levels", () => Results.Ok(levelsStore.Current));
 
-// PUT /api/levels – replace the levels; a reload reads them back.
-app.MapPut("/api/levels", (LevelsState state) => Results.Ok(levelsStore.Replace(state)));
+// PUT /api/levels – replace the levels and feed the current zone's
+// levels into the audio mixer, so the sliders reach the speakers.
+app.MapPut("/api/levels", (LevelsState state) =>
+{
+    var saved = levelsStore.Replace(state);
+    var name = zoneStore.Current.Name;
+    var slug = ZoneSlug(name);
+    var zone = saved.Zones?
+        .Where(item => string.Equals(item.Key, slug, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(item.Key, name, StringComparison.OrdinalIgnoreCase))
+        .Select(item => item.Value)
+        .FirstOrDefault();
+    if (zone is not null)
+    {
+        mixerStore.Replace(mixerStore.Current with
+        {
+            Master = zone.Master,
+            Muted = zone.Muted,
+            Sources = zone.Sources ?? new Dictionary<string, MixerLevel>(),
+            Speakers = zone.Speakers ?? new Dictionary<string, MixerLevel>(),
+        });
+    }
+    return Results.Ok(saved);
+});
 
 // ---- Spotify Connect endpoints ----
 

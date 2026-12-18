@@ -263,12 +263,20 @@ export function Playing({ label }: { label: string }) {
 }
 
 /** Navigation icons: one stroke weight, 24 px grid. */
-export function NavIcon({ name }: { name: "zones" | "places" | "setup" | "settings" }) {
+export function NavIcon({ name }: { name: "zones" | "mixer" | "places" | "setup" | "settings" }) {
   const paths = {
     zones: (
       <>
         <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
         <path d="M9 9.2v5.6l4.6-2.8z" />
+      </>
+    ),
+    mixer: (
+      <>
+        <path d="M4 6h6M14 6h6M4 12h2M10 12h4M18 12h2M4 18h10M18 18h2" />
+        <circle cx="12" cy="6" r="2" />
+        <circle cx="8" cy="12" r="2" />
+        <circle cx="16" cy="18" r="2" />
       </>
     ),
     places: (

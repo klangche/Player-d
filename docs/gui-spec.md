@@ -52,6 +52,7 @@ same entries in a left rail. The other screens below are not tabs.
 | Screen   | Route              | Content                              |
 | -------- | ------------------ | ------------------------------------ |
 | Zones    | `/`                | zone cards with now playing, volume  |
+| Mixer    | `/mixer`           | full Dante matrix (section 5)        |
 | Places   | `/places`          | buildings, floors, rooms, maps, layout |
 | Zone     | `/z/:slug`         | zone view (section 4)                |
 | Combined zone | `/g/:slug`    | one zone view for a linked group     |
@@ -221,6 +222,17 @@ places, speakers and levels are set in the GUI.
 - Delete asks for the exact zone name.
 - One VM or container covers the whole site. Rooms, floors, buildings and
   zones have no fixed limit.
+
+### Full mixer (`/mixer`)
+
+The Mixer tab is the full Dante matrix: every Dante input channel (RX,
+1..256) can feed every speaker output channel (TX, 1..256). Each
+junction has a level in dB and a mute. The screen shows a 32 x 32 window
+of the matrix, a map of the 32-channel blocks, a junction panel and the
+patch list. The zone max caps every route. The matrix saves in
+`/config/mixer.json` and the audio loop reads it. When the matrix has no
+routes, the old stereo sum of the Dante input is used. The design is
+described in `docs/design-mixer.md`.
 
 ## 6. Settings
 

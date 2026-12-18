@@ -77,6 +77,42 @@ public class MixerMathTests
     }
 
     [Fact]
+    public void A_matrix_route_feeds_one_input_to_one_output()
+    {
+        var rx = new byte[8];
+        BitConverter.TryWriteBytes(rx.AsSpan(0, 4), int.MaxValue / 2);
+        BitConverter.TryWriteBytes(rx.AsSpan(4, 4), -int.MaxValue / 2);
+        var bus = new float[2];
+
+        MixerMath.AddInputToOutput(bus, rx, 1, 2, 0, 2, 1, 1);
+        MixerMath.AddInputToOutput(bus, rx, 1, 2, 1, 2, 0, 0.5);
+        MixerMath.AddInputToOutput(bus, rx, 1, 2, 9, 2, 0, 1);
+
+        Assert.Equal(MixerMath.ToInt32(-0.25f), MixerMath.ToInt32(bus[0]));
+        Assert.Equal(MixerMath.ToInt32(0.5f), MixerMath.ToInt32(bus[1]));
+
+        var output = new byte[8];
+        MixerMath.WriteBus(output, bus, 1, 2);
+        Assert.Equal(MixerMath.ToInt32(-0.25f), BitConverter.ToInt32(output, 0));
+        Assert.Equal(MixerMath.ToInt32(0.5f), BitConverter.ToInt32(output, 4));
+    }
+
+    [Fact]
+    public void The_stereo_bus_adds_to_a_mono_or_stereo_speaker_slot()
+    {
+        var left = new[] { 0.5f };
+        var right = new[] { -0.25f };
+        var bus = new float[4];
+
+        MixerMath.AddStereoToOutput(bus, 1, 4, 1, 2, left, right, 1);
+        MixerMath.AddStereoToOutput(bus, 1, 4, 3, 1, left, right, 1);
+
+        Assert.Equal(0.5f, bus[1], 3);
+        Assert.Equal(-0.25f, bus[2], 3);
+        Assert.Equal(0.125f, bus[3], 3);
+    }
+
+    [Fact]
     public void A_stereo_speaker_writes_two_channels()
     {
         var left = new[] { 0.5f };
