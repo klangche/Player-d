@@ -184,14 +184,6 @@ public sealed class MixerEngine : IDisposable
                 Array.Clear(txBus);
                 var state = _store.Current;
                 var routes = state.Matrix ?? new List<MixerRoute>();
-                var hasMatrix = routes.Count > 0;
-                var dante = state.Source("dante");
-                var danteGain = MixerMath.SourceGain(state.Master, dante.Level, state.Muted || dante.Muted);
-                if (capture != IntPtr.Zero && !hasMatrix)
-                {
-                    // No matrix routes yet: keep the old stereo sum as the Dante path.
-                    MixerMath.AddSource(left, right, rxBytes, frames, layout.RxChannels, danteGain);
-                }
 
                 if (_spotify != null)
                 {
@@ -227,7 +219,9 @@ public sealed class MixerEngine : IDisposable
                         gain);
                 }
 
-                if (capture != IntPtr.Zero && hasMatrix)
+                // The matrix is the only Dante input path: no route means
+                // no Dante input reaches that output.
+                if (capture != IntPtr.Zero)
                 {
                     foreach (var route in routes)
                     {

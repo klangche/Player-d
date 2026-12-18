@@ -28,6 +28,13 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** One short sentence for the status bar; the full error stays in the tooltip. */
+function shortError(text: string, max = 120): string {
+  const line = text.split(/\r?\n/)[0].trim();
+  const sentence = line.match(/^(.{20,}?[.!?])(\s|$)/)?.[1] ?? line;
+  return sentence.length > max ? `${sentence.slice(0, max - 1)}…` : sentence;
+}
+
 function Pager({
   label,
   page,
@@ -77,6 +84,12 @@ export function Mixer() {
     fetchMixer().then(
       (response) => {
         if (!alive) return;
+        // A saved route may sit outside a smaller channel count now.
+        response.state.matrix = normalizeMatrix(
+          response.state.matrix,
+          response.layout.rxChannels,
+          response.layout.txChannels,
+        );
         setMixer(response);
         setLive(true);
       },
@@ -97,7 +110,7 @@ export function Mixer() {
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
       const state = pending.current;
-      if (state && liveRef.current === true) void saveMixer(state);
+      if (state && liveRef.current === true) void saveMixer(state).catch(() => {});
     };
   }, []);
 
@@ -119,10 +132,9 @@ export function Mixer() {
     pending.current = null;
     setSaveState("saving");
     void saveMixer(next).then(
-      (saved) => {
+      () => {
         setSaveState("saved");
         setSaveError(null);
-        setMixer((current) => (current ? { ...current, state: { ...current.state, ...saved } } : current));
       },
       (error: unknown) => {
         setSaveState("error");
@@ -211,17 +223,15 @@ export function Mixer() {
         ? `Mock desk. Zone app not reachable (${loadError ?? "no answer"}). Changes stay in this browser.`
         : mixer.audio.running
           ? "Audio loop running."
-          : `Audio loop stopped${mixer.audio.error ? `: ${mixer.audio.error}` : "."}`;
+          : `Audio loop stopped${mixer.audio.error ? `: ${shortError(mixer.audio.error)}` : "."}`;
   const saveText =
     live === false
       ? "Local only"
       : saveState === "saving"
         ? "Saving..."
         : saveState === "error"
-          ? `Save failed: ${saveError ?? "unknown error"}`
-          : saveState === "saved"
-            ? "Saved in the zone app"
-            : "Saved in the zone app";
+          ? `Save failed: ${shortError(saveError ?? "unknown error", 100)}`
+          : "Saved in the zone app";
 
   return (
     <section className="screen mixer-screen">
@@ -251,7 +261,7 @@ export function Mixer() {
 
       <p className="mixer-status" aria-live="polite">
         <span className={`mixer-lamp ${live === true && mixer.audio.running ? "is-on" : ""}`} aria-hidden />
-        <span>{statusText}</span>
+        <span title={mixer.audio.error ?? undefined}>{statusText}</span>
         <span className={`mixer-status-note ${saveState === "error" ? "is-error" : ""}`}>{saveText}</span>
       </p>
 
@@ -276,7 +286,7 @@ export function Mixer() {
             <div
               className="mixer-matrix"
               style={{ gridTemplateColumns: `56px repeat(${outCols.length}, 22px)` }}
-              role="grid"
+              role="group"
               aria-label={`Dante matrix, inputs ${inStart} to ${inEnd}, outputs ${outStart} to ${outEnd}`}
             >
               <div className="mixer-axis mixer-corner">IN/OUT</div>
@@ -317,7 +327,6 @@ export function Mixer() {
                       <button
                         key={output}
                         type="button"
-                        role="gridcell"
                         className={classes}
                         aria-label={description}
                         title={description}

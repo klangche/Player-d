@@ -1721,6 +1721,10 @@ select {
   .mixer-desk {
     grid-template-columns: minmax(0, 1fr) 300px;
   }
+
+  .mixer-matrix-wrap {
+    max-height: 644px;
+  }
 }
 
 .mixer-field {
@@ -1781,7 +1785,7 @@ select {
 }
 
 .mixer-matrix-wrap {
-  max-height: 644px;
+  max-height: 52vh;
   overflow: auto;
   border: 1px solid var(--mx-line);
   background: var(--mx-bg);

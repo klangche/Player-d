@@ -317,12 +317,21 @@ app.MapPut("/api/levels", (LevelsState state) =>
         .FirstOrDefault();
     if (zone is not null)
     {
+        // The web page keys speakers as sp-<patch id>; the audio loop keys
+        // them by the patch id from MixerLayout. Drop the prefix so the
+        // speaker sliders reach the mixer.
+        var speakers = new Dictionary<string, MixerLevel>();
+        foreach (var (key, level) in zone.Speakers ?? new Dictionary<string, MixerLevel>())
+        {
+            var id = key.StartsWith("sp-", StringComparison.Ordinal) ? key[3..] : key;
+            speakers[id] = level;
+        }
         mixerStore.Replace(mixerStore.Current with
         {
             Master = zone.Master,
             Muted = zone.Muted,
             Sources = zone.Sources ?? new Dictionary<string, MixerLevel>(),
-            Speakers = zone.Speakers ?? new Dictionary<string, MixerLevel>(),
+            Speakers = speakers,
         });
     }
     return Results.Ok(saved);

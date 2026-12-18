@@ -230,9 +230,10 @@ The Mixer tab is the full Dante matrix: every Dante input channel (RX,
 junction has a level in dB and a mute. The screen shows a 32 x 32 window
 of the matrix, a map of the 32-channel blocks, a junction panel and the
 patch list. The zone max caps every route. The matrix saves in
-`/config/mixer.json` and the audio loop reads it. When the matrix has no
-routes, the old stereo sum of the Dante input is used. The design is
-described in `docs/design-mixer.md`.
+`/config/mixer.json` and the audio loop reads it. The matrix is the
+only path from Dante inputs to outputs: no route means no Dante input
+reaches that output. Local players still use the zone mixer. The design
+is described in `docs/design-mixer.md`.
 
 ## 6. Settings
 
