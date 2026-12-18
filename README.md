@@ -76,7 +76,9 @@ sudo sh install/install-zone.sh
 ```
 
 Or install the `.deb` from the latest beta pre-release or release
-(amd64 or arm64), then run `sudo player-d-zone setup`.
+(amd64 or arm64), then run `sudo player-d-zone setup`. Releases also
+attach a Proxmox VM image (`player-d-zone-<version>-amd64.qcow2`) for
+cloning one VM per zone.
 
 Details: [docs/install.md](docs/install.md) (VM and LXC setup, package
 install, settings, checks, update).

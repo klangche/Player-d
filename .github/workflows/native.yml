@@ -75,3 +75,29 @@ jobs:
           name: deb-${{ matrix.arch }}
           path: dist/deb/*.deb
           if-no-files-found: error
+
+  # The qcow2 VM image (Proxmox template) is built for amd64 only for now:
+  # libguestfs on the arm64 runner is not tested yet.
+  image:
+    name: VM image (amd64)
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: deb-amd64
+          path: dist/deb
+      - name: Install image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-utils libguestfs-tools
+      - name: Build the VM image
+        run: |
+          sudo scripts/build-vm-image.sh "${{ inputs.version }}" \
+            "dist/deb/player-d-zone_${{ inputs.version }}_amd64.deb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vm-amd64
+          path: dist/vm/*.qcow2
+          if-no-files-found: error

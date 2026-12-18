@@ -66,6 +66,58 @@ The package installs:
 
 An upgrade with `dpkg -i` keeps the config files and the state folder.
 
+## Proxmox VM template (qcow2)
+
+Every beta pre-release and release also attaches a Debian 12 VM image:
+`player-d-zone-<version>-amd64.qcow2`. It has the .NET 8 runtime and the
+zone package installed, the zone service enabled and cloud-init in place.
+Upload it once to Proxmox as a VM template, then clone one VM per zone.
+
+Upload `player-d-zone-<version>-amd64.qcow2` to the Proxmox host, for
+example with `scp`, then run these commands on the host. Replace `900`
+(the template VM ID), `local-lvm` and the version:
+
+```sh
+qm create 900 --name player-d-zone-template --memory 2048 --cores 2 \
+   --net0 virtio,bridge=vmbr0 --scsihw virtio-scsi-pci --ostype l26
+qm importdisk 900 player-d-zone-<version>-amd64.qcow2 local-lvm
+qm set 900 --scsi0 local-lvm:vm-900-disk-0 --ide2 local-lvm:cloudinit \
+   --boot order=scsi0 --serial0 socket --vga serial0 --agent enabled=1
+qm set 900 --ciuser debian --sshkeys ~/.ssh/authorized_keys
+qm template 900
+```
+
+Use the Cloud-Init tab in the Proxmox web page instead of the `qm set`
+login line if you prefer to set the user, password or SSH key there. The
+image user is `debian`.
+
+Clone one VM per zone:
+
+```sh
+qm clone 900 101 --name zone-kitchen --full
+```
+
+Start the clone. On first boot cloud-init sets the host name, the login
+and DHCP. Then set up the zone:
+
+```sh
+ssh debian@<vm-ip>
+sudo player-d-zone setup
+sudo systemctl restart player-d-zone
+```
+
+Notes:
+
+- Add a second network interface on the Dante network in Proxmox
+  Hardware, then pick it in `player-d-zone setup`. Proxmox names NICs
+  `ens18`, `ens19`, not `eth0`.
+- Use a bridge for the Dante interface. Do not use NAT; Dante needs
+  multicast and PTP on the same LAN.
+- The image disk is 8 GB. Grow it in Proxmox Hardware > Disk > Resize
+  before you start the VM if you need more room.
+- The first boot starts the service with the default `eth0` settings.
+  Run `player-d-zone setup` to set the NIC and the zone settings.
+
 ## Quick demo (no Dante hardware)
 
 This builds the app and the WebGUI only. The mixer logs a device error
