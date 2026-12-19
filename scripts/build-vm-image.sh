@@ -3,14 +3,18 @@
 #
 #   sudo scripts/build-vm-image.sh <version> [deb-file]
 #
-# Starts from the Debian 12 genericcloud image, installs the zone .deb and
-# enables the zone service. cloud-init stays in place, so a clone gets its
-# user, SSH key, host name and network from the VM host (Proxmox
-# cloud-init). Each clone starts with fresh cloud-init state, SSH host keys
-# and machine-id.
+# Starts from the Debian 12 genericcloud image, installs the .NET 8 ASP.NET
+# Core runtime, the zone .deb and enables the zone service. cloud-init stays
+# in place, so a clone gets its user, SSH key, host name and network from the
+# VM host (Proxmox cloud-init). Each clone starts with fresh cloud-init state,
+# SSH host keys and machine-id.
 #
-# Needs: root, qemu-utils, libguestfs-tools and dhcpcd-base (libguestfs uses
-# dhcpcd for the appliance network) on the build host, network.
+# The image is changed without guest network access: the host downloads the
+# runtime and the packages, then virt-customize copies them in. libguestfs
+# guest networking is not reliable on every host.
+#
+# Needs: root, qemu-utils, libguestfs-tools, dpkg-deb, tar and gzip on the
+# build host, network on the host.
 # Output: dist/vm/player-d-zone-<version>-<arch>.qcow2 (OUT_DIR to change).
 set -eu
 
@@ -26,8 +30,8 @@ log() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" = 0 ] || die "run as root (libguestfs needs it)"
-for tool in qemu-img virt-customize curl sha512sum awk dhcpcd; do
-    command -v "$tool" >/dev/null 2>&1 || die "$tool not found; install qemu-utils, libguestfs-tools and dhcpcd-base"
+for tool in qemu-img virt-customize curl sha512sum awk dpkg-deb tar gzip bash; do
+    command -v "$tool" >/dev/null 2>&1 || die "$tool not found; install qemu-utils, libguestfs-tools, dpkg-dev and tar"
 done
 
 case "$(uname -m)" in
@@ -58,16 +62,28 @@ printf '%s  %s\n' "$sum" "$image" | sha512sum -c -
 log "Growing the disk to $size"
 qemu-img resize "$image" "$size" >/dev/null
 
+log "Downloading the .NET 8 runtime"
+curl -fsSL https://dot.net/v1/dotnet-install.sh -o "$work/dotnet-install.sh"
+bash "$work/dotnet-install.sh" --channel 8.0 --runtime dotnet --install-dir "$work/dotnet" --no-path
+bash "$work/dotnet-install.sh" --channel 8.0 --runtime aspnetcore --install-dir "$work/dotnet" --no-path
+tar -C "$work/dotnet" -czf "$work/dotnet.tar.gz" .
+
+# The runtime is in /usr/share/dotnet, so the package does not need the
+# aspnetcore-runtime-8.0 apt package on the image.
+log "Preparing player-d-zone_${version}_${arch}.deb"
+dpkg-deb -R "$deb" "$work/deb"
+sed -i '/^Depends: aspnetcore-runtime-8\.0$/d' "$work/deb/DEBIAN/control"
+dpkg-deb -b "$work/deb" "$work/player-d-zone.deb" >/dev/null
+
 log "Installing the .NET runtime and player-d-zone_${version}_${arch}.deb"
-# Debian 12 has no .NET packages of its own, so the image adds the Microsoft
-# package feed (amd64) and installs aspnetcore-runtime-8.0, then the zone
-# package. The postinstall cannot enable the service here (no systemd in the
-# build chroot), so the want link is created directly. cloud-init and the SSH
-# host keys are reset so every clone starts clean.
-virt-customize -a "$image" --network \
-    --upload "$deb:/tmp/player-d-zone.deb" \
-    --run-command 'rm -f /etc/resolv.conf; printf "nameserver 10.0.2.3\nnameserver 8.8.8.8\n" > /etc/resolv.conf' \
-    --run-command 'export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && curl -fsSL https://packages.microsoft.com/config/debian/12/packages-microsoft-prod.deb -o /tmp/ms.deb && dpkg -i /tmp/ms.deb && rm -f /tmp/ms.deb && apt-get update && apt-get install -y --no-install-recommends aspnetcore-runtime-8.0 && cd /tmp && apt-get install -y --no-install-recommends ./player-d-zone.deb && rm -f /tmp/player-d-zone.deb && apt-get clean && rm -rf /var/lib/apt/lists/*' \
+# The postinstall cannot enable the service here (no systemd in the build
+# chroot), so the want link is created directly. cloud-init and the SSH host
+# keys are reset so every clone starts clean.
+virt-customize -a "$image" \
+    --upload "$work/player-d-zone.deb:/tmp/player-d-zone.deb" \
+    --upload "$work/dotnet.tar.gz:/tmp/dotnet.tar.gz" \
+    --run-command 'mkdir -p /usr/share/dotnet && tar -C /usr/share/dotnet -xzf /tmp/dotnet.tar.gz && rm -f /tmp/dotnet.tar.gz && ln -sf /usr/share/dotnet/dotnet /usr/bin/dotnet' \
+    --run-command 'cd /tmp && dpkg -i ./player-d-zone.deb && rm -f /tmp/player-d-zone.deb' \
     --run-command 'ln -sf /lib/systemd/system/player-d-zone.service /etc/systemd/system/multi-user.target.wants/player-d-zone.service' \
     --run-command 'cloud-init clean --logs; truncate -s 0 /etc/machine-id; rm -f /etc/ssh/ssh_host_*'
 
