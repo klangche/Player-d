@@ -9,7 +9,8 @@
 # cloud-init). Each clone starts with fresh cloud-init state, SSH host keys
 # and machine-id.
 #
-# Needs: root, qemu-utils and libguestfs-tools on the build host, network.
+# Needs: root, qemu-utils, libguestfs-tools and dhcpcd-base (libguestfs uses
+# dhcpcd for the appliance network) on the build host, network.
 # Output: dist/vm/player-d-zone-<version>-<arch>.qcow2 (OUT_DIR to change).
 set -eu
 
@@ -25,8 +26,8 @@ log() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" = 0 ] || die "run as root (libguestfs needs it)"
-for tool in qemu-img virt-customize curl sha512sum awk; do
-    command -v "$tool" >/dev/null 2>&1 || die "$tool not found; install qemu-utils and libguestfs-tools"
+for tool in qemu-img virt-customize curl sha512sum awk dhcpcd; do
+    command -v "$tool" >/dev/null 2>&1 || die "$tool not found; install qemu-utils, libguestfs-tools and dhcpcd-base"
 done
 
 case "$(uname -m)" in
