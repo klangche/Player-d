@@ -94,8 +94,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends qemu-utils libguestfs-tools
       - name: Build the VM image
         run: |
-          sudo scripts/build-vm-image.sh "${{ inputs.version }}" \
-            "dist/deb/player-d-zone_${{ inputs.version }}_amd64.deb"
+          # nfpm writes a Debian version (0.3.0-beta.77 -> 0.3.0~beta.77), so
+          # take the package name from the build output.
+          deb=$(ls dist/deb/player-d-zone_*_amd64.deb | head -1)
+          sudo scripts/build-vm-image.sh "${{ inputs.version }}" "$deb"
       - uses: actions/upload-artifact@v4
         with:
           name: vm-amd64

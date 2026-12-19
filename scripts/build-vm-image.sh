@@ -35,7 +35,11 @@ case "$(uname -m)" in
     *) die "unsupported machine $(uname -m)" ;;
 esac
 
-[ -n "$deb" ] || deb="$repo/dist/deb/player-d-zone_${version}_${arch}.deb"
+if [ -z "$deb" ]; then
+    deb="$repo/dist/deb/player-d-zone_${version}_${arch}.deb"
+    # nfpm writes a Debian version: 0.3.0-beta.77 becomes 0.3.0~beta.77.
+    [ -f "$deb" ] || deb="$repo/dist/deb/player-d-zone_$(printf '%s' "$version" | tr '-' '~')_${arch}.deb"
+fi
 [ -f "$deb" ] || die "package $deb not found; run scripts/build-deb.sh $version first"
 
 rm -rf "$work"
