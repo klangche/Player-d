@@ -63,7 +63,7 @@ log "Installing the .NET runtime and player-d-zone_${version}_${arch}.deb"
 # package. The postinstall cannot enable the service here (no systemd in the
 # build chroot), so the want link is created directly. cloud-init and the SSH
 # host keys are reset so every clone starts clean.
-virt-customize -a "$image" \
+virt-customize -a "$image" --network \
     --upload "$deb:/tmp/player-d-zone.deb" \
     --run-command 'export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && curl -fsSL https://packages.microsoft.com/config/debian/12/packages-microsoft-prod.deb -o /tmp/ms.deb && dpkg -i /tmp/ms.deb && rm -f /tmp/ms.deb && apt-get update && apt-get install -y --no-install-recommends aspnetcore-runtime-8.0 && cd /tmp && apt-get install -y --no-install-recommends ./player-d-zone.deb && rm -f /tmp/player-d-zone.deb && apt-get clean && rm -rf /var/lib/apt/lists/*' \
     --run-command 'ln -sf /lib/systemd/system/player-d-zone.service /etc/systemd/system/multi-user.target.wants/player-d-zone.service' \
