@@ -35,6 +35,11 @@
     "note": "Name, Dante name, channels and speakers are saved in /config/zone.json. The zone env file holds the Dante name and IP; the GUI holds the rest."
   },
   {
+    "name": "Dante NIC selection",
+    "state": "works",
+    "note": "Settings > Network lists the host network interfaces with name and IPv4 address. Pick the Dante NIC. If only one interface is found, a hint says to add a second network card in Proxmox. Saved in /var/lib/player-d/dante-nic; restart the zone service to apply. Not checked on a Proxmox VM with two network cards."
+  },
+  {
     "name": "Zone groups (linked zones)",
     "state": "works",
     "note": "Any zones can link into a named combined zone. Saved in /config/groups.json in the zone app."

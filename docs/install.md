@@ -114,8 +114,10 @@ sudo systemctl restart player-d-zone
 Notes:
 
 - Add a second network interface on the Dante network in Proxmox
-  Hardware, then pick it in `player-d-zone setup`. Proxmox names NICs
-  `ens18`, `ens19`, not `eth0`.
+  Hardware. Pick it in `player-d-zone setup`, or later in Settings >
+  Network: the list shows each interface name and IPv4 address. Select
+  the Dante NIC and restart the zone service.
+  Proxmox names NICs `ens18`, `ens19`, not `eth0`.
 - Use a bridge for the Dante interface. Do not use NAT; Dante needs
   multicast and PTP on the same LAN.
 - The image disk is 8 GB. Grow it in Proxmox Hardware > Disk > Resize
@@ -188,7 +190,7 @@ Set these as environment variables before you run the installer.
 | `PLAYERD_SPEAKERS`   | `Main`       | Comma-separated speaker names            |
 | `PLAYERD_INPUTS`     | `2`          | Dante input channels (RX)                |
 | `PLAYERD_SAMPLE_RATE`| `48000`      | `48000` or `96000`                       |
-| `PLAYERD_DANTE_NIC`  | `eth0`       | Interface on the Dante network           |
+| `PLAYERD_DANTE_NIC`  | `eth0`       | Interface on the Dante network. A NIC saved in Settings > Network (`/var/lib/player-d/dante-nic`) wins. |
 | `PLAYERD_HTTP_PORT`  | `8080`       | Web page port                            |
 | `PLAYERD_PREFIX`     | `/opt/player-d` | App install folder                    |
 | `PLAYERD_CONFIG_DIR` | `/var/lib/player-d` | Zone settings and state (`/config` if it exists) |

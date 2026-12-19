@@ -5,10 +5,12 @@ import {
   fetchDantePatch,
   fetchHealth,
   fetchLevels,
+  fetchNetwork,
   fetchPlaces,
   fetchZoneGroups,
   mapDanteSpeaker,
   saveLevels,
+  saveNetwork,
   savePlaces,
   saveZoneGroups,
   signIn,
@@ -54,6 +56,32 @@ describe("login API", () => {
     };
     await changePassword("old-password", "new-password-1", fetcher as typeof fetch);
     expect(body).toEqual({ currentPassword: "old-password", newPassword: "new-password-1" });
+  });
+});
+
+describe("network API", () => {
+  it("reads the Dante NIC and the interfaces", async () => {
+    const fetcher = async () =>
+      new Response(
+        JSON.stringify({
+          danteNic: "eth0",
+          interfaces: [{ name: "ens19", address: "192.168.10.20", status: "Up" }],
+        }),
+        { status: 200 },
+      );
+    const network = await fetchNetwork(fetcher as typeof fetch);
+    expect(network.danteNic).toBe("eth0");
+    expect(network.interfaces[0].name).toBe("ens19");
+  });
+
+  it("puts the selected Dante NIC", async () => {
+    let body: unknown;
+    const fetcher = async (_url: RequestInfo | URL, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({ danteNic: "ens19", interfaces: [] }), { status: 200 });
+    };
+    await saveNetwork("ens19", fetcher as typeof fetch);
+    expect(body).toEqual({ danteNic: "ens19" });
   });
 });
 

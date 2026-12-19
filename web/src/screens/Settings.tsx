@@ -3,11 +3,14 @@ import {
   deleteZone,
   fetchAuthStatus,
   fetchHealth,
+  fetchNetwork,
   fetchZone,
+  saveNetwork,
   saveZone,
   signOutAll,
   type AuthStatus,
   type Health,
+  type NetworkSettings,
   type ZoneSettings,
 } from "../api";
 import { FEATURE_STATUS } from "../mock";
@@ -35,6 +38,11 @@ export function Settings() {
   const [zoneError, setZoneError] = useState<string | null>(null);
   const [zoneSaving, setZoneSaving] = useState(false);
   const [zoneStatus, setZoneStatus] = useState<string | null>(null);
+  const [network, setNetwork] = useState<NetworkSettings | null>(null);
+  const [networkError, setNetworkError] = useState<string | null>(null);
+  const [networkNic, setNetworkNic] = useState("");
+  const [networkSaving, setNetworkSaving] = useState(false);
+  const [networkStatus, setNetworkStatus] = useState<string | null>(null);
   const [zoneName, setZoneName] = useState("");
   const [zoneDanteName, setZoneDanteName] = useState("");
   const [zoneChannels, setZoneChannels] = useState(2);
@@ -47,6 +55,12 @@ export function Settings() {
   useEffect(() => {
     fetchHealth().then(setHealth, (error: Error) => setHealthError(error.message));
     fetchAuthStatus().then(setAuth, () => setAuth(null));
+    fetchNetwork()
+      .then((next) => {
+        setNetwork(next);
+        setNetworkNic(next.danteNic);
+      })
+      .catch((error: Error) => setNetworkError(error.message));
   }, []);
 
   async function signEverywhereOut() {
@@ -68,6 +82,22 @@ export function Settings() {
       })
       .catch((error: Error) => setZoneError(error.message));
   }, []);
+
+  async function saveDanteNic() {
+    if (!network) return;
+    setNetworkSaving(true);
+    setNetworkStatus(null);
+    try {
+      const updated = await saveNetwork(networkNic);
+      setNetwork(updated);
+      setNetworkNic(updated.danteNic);
+      setNetworkStatus("Saved. Restart the zone service to apply: sudo systemctl restart player-d-zone");
+    } catch (error) {
+      setNetworkStatus(error instanceof Error ? error.message : "Save failed.");
+    } finally {
+      setNetworkSaving(false);
+    }
+  }
 
   async function save() {
     if (!zone) return;
@@ -183,6 +213,47 @@ export function Settings() {
         <NotYet reason="Importing an offline signed license key is not built yet (step 11)." className="button">
           Import license
         </NotYet>
+      </Card>
+
+      <Card title="Network">
+        {networkError ? (
+          <p className="error">Zone app not reachable ({networkError}). The Dante NIC needs the real zone app.</p>
+        ) : network ? (
+          <div>
+            <label className="field">
+              Dante NIC
+              <select
+                value={networkNic}
+                onChange={(event) => setNetworkNic(event.target.value)}
+                disabled={networkSaving}
+              >
+                {network.interfaces.some((item) => item.name === networkNic) ? null : (
+                  <option value={networkNic}>{networkNic} (current, not found)</option>
+                )}
+                {network.interfaces.map((item) => (
+                  <option key={item.name} value={item.name}>
+                    {item.name}
+                    {item.address ? ` · ${item.address}` : ""}
+                    {item.status === "Up" ? "" : ` · ${item.status}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="hint">
+              Select the network card on the Dante network.
+              {network.interfaces.length < 2
+                ? " Only one network card found. Add a second network card in Proxmox: Hardware > Add > Network Device, on the Dante bridge. Then select it here."
+                : ""}
+            </p>
+            <p className="hint">Current: {network.danteNic}. Saved in /var/lib/player-d/dante-nic.</p>
+            <button type="button" className="button wide" onClick={saveDanteNic} disabled={networkSaving || !networkNic}>
+              {networkSaving ? "Saving..." : "Save Dante NIC"}
+            </button>
+            {networkStatus ? <p className="hint">{networkStatus}</p> : null}
+          </div>
+        ) : (
+          <p className="hint">{networkStatus ?? "Loading network interfaces..."}</p>
+        )}
       </Card>
 
       <Card title="System">

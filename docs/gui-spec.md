@@ -203,9 +203,10 @@ v Mic-in  192.168.1.40 48k | Amp-1 Rx 3        Kitchen     Ceiling        Mono L
   incomplete.
 
 One VM or LXC container runs the complete system: every building, floor,
-room and zone, and all Dante speakers. The Dante name, NIC and channel
-count come from `/etc/player-d/zone.env` (see `docs/install.md`); the
-places, speakers and levels are set in the GUI.
+room and zone, and all Dante speakers. The Dante name and channel count
+come from `/etc/player-d/zone.env` (see `docs/install.md`). The Dante
+NIC is seeded from that file and can be changed in Settings > Network;
+the places, speakers and levels are set in the GUI.
 
 **Places** (`/places`) is the building, floor, room and zone menu:
 
@@ -245,7 +246,7 @@ Cards, each saved on its own:
 | Card     | Content                                                        |
 | -------- | -------------------------------------------------------------- |
 | Account  | change password, sign out of all sessions                      |
-| Network  | read-only: Dante NIC, host name, web port, sample rate (set in `/etc/player-d/zone.env`, see `docs/install.md`); editable: latency |
+| Network  | editable: Dante NIC, picked from the host network interfaces; a hint says to add a second network card in Proxmox when only one is found. Restart the zone service to apply. Read-only: host name, web port, sample rate (set in `/etc/player-d/zone.env`, see `docs/install.md`); editable: latency |
 | Services | Spotify, AirPlay, Tidal: enabled, status, restart; Spotify bitrate |
 | Defaults | default levels for new zones and speakers, power-on mute       |
 | License  | license holder, edition, issue date, import a license file     |

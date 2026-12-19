@@ -11,6 +11,17 @@ export interface ZoneSettings {
   port: number;
 }
 
+export interface NetworkInterfaceInfo {
+  name: string;
+  address: string;
+  status: string;
+}
+
+export interface NetworkSettings {
+  danteNic: string;
+  interfaces: NetworkInterfaceInfo[];
+}
+
 /** One Dante device = one speaker. Matches the zone app `DanteDevice`. */
 export interface DanteDevice {
   id: string;
@@ -114,6 +125,22 @@ export async function saveZone(settings: ZoneSettings, fetcher: typeof fetch = f
     throw new Error(`Save zone failed: ${response.status} – ${text}`);
   }
   return (await response.json()) as ZoneSettings;
+}
+
+export async function fetchNetwork(fetcher: typeof fetch = fetch): Promise<NetworkSettings> {
+  const response = await fetcher("/api/network");
+  if (!response.ok) throw await failure("Check Dante NIC", response);
+  return (await response.json()) as NetworkSettings;
+}
+
+export async function saveNetwork(danteNic: string, fetcher: typeof fetch = fetch): Promise<NetworkSettings> {
+  const response = await fetcher("/api/network", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ danteNic }),
+  });
+  if (!response.ok) throw await failure("Save Dante NIC", response);
+  return (await response.json()) as NetworkSettings;
 }
 
 export async function deleteZone(name: string, confirm: string, fetcher: typeof fetch = fetch): Promise<{deleted: boolean}> {

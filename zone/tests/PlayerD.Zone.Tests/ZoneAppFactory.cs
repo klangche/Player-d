@@ -16,6 +16,8 @@ public class ZoneAppFactory : WebApplicationFactory<Program>
         Path.Combine(Path.GetTempPath(), $"pd-auth-{Guid.NewGuid():N}.json");
     private readonly string _levelsFile =
         Path.Combine(Path.GetTempPath(), $"pd-levels-{Guid.NewGuid():N}.json");
+    private readonly string _nicFile =
+        Path.Combine(Path.GetTempPath(), $"pd-dante-nic-{Guid.NewGuid():N}");
     private readonly string _stateDir =
         Path.Combine(Path.GetTempPath(), $"pd-state-{Guid.NewGuid():N}");
 
@@ -25,6 +27,7 @@ public class ZoneAppFactory : WebApplicationFactory<Program>
         builder.UseSetting("PLAYERD_CONFIG_DIR", _stateDir);
         builder.UseSetting("PLAYERD_AUTH_FILE", _authFile);
         builder.UseSetting("PLAYERD_LEVELS_FILE", _levelsFile);
+        builder.UseSetting("PLAYERD_DANTE_NIC_FILE", _nicFile);
     }
 
     /// <summary>A client with an admin session, as after a sign-in.</summary>

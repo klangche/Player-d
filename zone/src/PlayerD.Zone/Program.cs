@@ -32,6 +32,11 @@ var zoneStore = new ZoneStore(zoneFile, seed);
 var danteFile = StateFile("PLAYERD_DANTE_FILE", "dante.json");
 var danteStore = new DanteStore(danteFile);
 
+// Dante NIC chosen in Settings > Network. player-d-zone-start reads the
+// same plain file before it starts Statime and the app.
+var danteNicFile = StateFile("PLAYERD_DANTE_NIC_FILE", "dante-nic");
+var networkStore = new DanteNetworkStore(danteNicFile, builder.Configuration["PLAYERD_DANTE_NIC"]);
+
 // Linked zones config file.
 var groupsFile = StateFile("PLAYERD_GROUPS_FILE", "groups.json");
 var groupStore = new GroupStore(groupsFile);
@@ -232,6 +237,27 @@ app.MapPut("/api/zone", (ZoneEdit update) =>
         return zoneStore.Delete(update.Name ?? "") ? Results.Ok(new { deleted = true }) : Results.BadRequest(new { error = "Zone name does not match. The zone was not deleted." });
     }
     return Results.BadRequest(new { error = "Unknown action: " + update.Action });
+});
+
+// ---- Network endpoints ----
+
+// GET /api/network – current Dante NIC and every host interface.
+app.MapGet("/api/network", () => Results.Ok(new
+{
+    danteNic = networkStore.Current,
+    interfaces = networkStore.Interfaces(),
+}));
+
+// PUT /api/network – save the Dante NIC. A service restart applies it.
+app.MapPut("/api/network", (NetworkEdit update) =>
+{
+    var error = networkStore.Save(update.DanteNic);
+    if (error != null) return Results.BadRequest(new { error });
+    return Results.Ok(new
+    {
+        danteNic = networkStore.Current,
+        interfaces = networkStore.Interfaces(),
+    });
 });
 
 // ---- Dante manager endpoints ----

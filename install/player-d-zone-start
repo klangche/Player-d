@@ -14,9 +14,30 @@ else
     config_dir=/var/lib/player-d
 fi
 
+# Settings > Network writes dante-nic in the state folder. It wins over
+# the env file so a NIC picked in the web page is used after a restart.
+dante_nic="${PLAYERD_DANTE_NIC:-eth0}"
+if [ -r "$config_dir/dante-nic" ]; then
+    saved_nic=""
+    IFS= read -r saved_nic < "$config_dir/dante-nic" || true
+    if [ -n "$saved_nic" ]; then
+        dante_nic="$saved_nic"
+    fi
+fi
+export PLAYERD_DANTE_NIC="$dante_nic"
+
+mkdir -p /tmp "$config_dir"
+
+# Statime gets the same interface as Inferno.
+statime_conf=/etc/player-d/statime.toml
+if [ -r "$statime_conf" ] && [ -w "$config_dir" ]; then
+    sed "s|^interface = .*|interface = \"$dante_nic\"|" "$statime_conf" > "$config_dir/statime.toml" 2>/dev/null \
+        && statime_conf="$config_dir/statime.toml"
+fi
+
 export PLAYERD_HTTP_PORT="${PLAYERD_HTTP_PORT:-8080}"
 export INFERNO_NAME="${PLAYERD_DANTE_NAME:-pd-zone}"
-export INFERNO_BIND_IP="${PLAYERD_DANTE_NIC:-eth0}"
+export INFERNO_BIND_IP="$dante_nic"
 export INFERNO_RX_CHANNELS="${PLAYERD_INPUTS:-2}"
 export INFERNO_TX_CHANNELS="${PLAYERD_CHANNELS:-2}"
 export INFERNO_SAMPLE_RATE="${PLAYERD_SAMPLE_RATE:-48000}"
@@ -27,7 +48,6 @@ export PLAYERD_GROUPS_FILE="${PLAYERD_GROUPS_FILE:-$config_dir/groups.json}"
 export PLAYERD_MIXER_FILE="${PLAYERD_MIXER_FILE:-$config_dir/mixer.json}"
 export PLAYERD_AUTH_FILE="${PLAYERD_AUTH_FILE:-$config_dir/auth.json}"
 
-mkdir -p /tmp "$config_dir"
 for fifo in /tmp/spotify.fifo /tmp/airplay.fifo; do
     if [ ! -p "$fifo" ]; then
         mkfifo "$fifo" 2>/dev/null || true
@@ -41,7 +61,7 @@ fi
 
 # Statime is the PTPv1 slave. It exports the media clock for Inferno.
 if command -v statime >/dev/null 2>&1; then
-    statime -c /etc/player-d/statime.toml &
+    statime -c "$statime_conf" &
 fi
 
 # Start the app even if the PTP clock is late.
