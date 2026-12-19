@@ -5,11 +5,16 @@ import {
   fetchDantePatch,
   fetchHealth,
   fetchLevels,
+  fetchNetwork,
+  fetchPlaces,
   fetchZoneGroups,
   mapDanteSpeaker,
   saveLevels,
+  saveNetwork,
+  savePlaces,
   saveZoneGroups,
   signIn,
+  uploadPlaceMap,
 } from "./api";
 
 describe("login API", () => {
@@ -51,6 +56,32 @@ describe("login API", () => {
     };
     await changePassword("old-password", "new-password-1", fetcher as typeof fetch);
     expect(body).toEqual({ currentPassword: "old-password", newPassword: "new-password-1" });
+  });
+});
+
+describe("network API", () => {
+  it("reads the Dante NIC and the interfaces", async () => {
+    const fetcher = async () =>
+      new Response(
+        JSON.stringify({
+          danteNic: "eth0",
+          interfaces: [{ name: "ens19", address: "192.168.10.20", status: "Up" }],
+        }),
+        { status: 200 },
+      );
+    const network = await fetchNetwork(fetcher as typeof fetch);
+    expect(network.danteNic).toBe("eth0");
+    expect(network.interfaces[0].name).toBe("ens19");
+  });
+
+  it("puts the selected Dante NIC", async () => {
+    let body: unknown;
+    const fetcher = async (_url: RequestInfo | URL, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({ danteNic: "ens19", interfaces: [] }), { status: 200 });
+    };
+    await saveNetwork("ens19", fetcher as typeof fetch);
+    expect(body).toEqual({ danteNic: "ens19" });
   });
 });
 
@@ -163,5 +194,60 @@ describe("linked zones API", () => {
     };
     await saveZoneGroups(state, fetcher as typeof fetch);
     expect(body).toEqual(state);
+  });
+});
+
+describe("places API", () => {
+  const place = {
+    slug: "showroom",
+    building: "Main building",
+    floor: "Ground floor",
+    room: "Showroom",
+    zone: "Showroom",
+    map: "room-showroom.png",
+    direction: "east" as const,
+    x: 12,
+    y: 18,
+  };
+  const state = {
+    zones: [place],
+    plans: [{ building: "Main building", floor: "Ground floor", map: "floor-main-building-ground-floor.png" }],
+  };
+
+  it("reads places and floor plans from the zone app", async () => {
+    const fetcher = async () => new Response(JSON.stringify(state), { status: 200 });
+    const loaded = await fetchPlaces(fetcher as typeof fetch);
+    expect(loaded.zones[0].building).toBe("Main building");
+    expect(loaded.plans[0].map).toBe("floor-main-building-ground-floor.png");
+  });
+
+  it("puts the whole place state", async () => {
+    let body: unknown;
+    const fetcher = async (_url: RequestInfo | URL, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify(state), { status: 200 });
+    };
+    await savePlaces(state, fetcher as typeof fetch);
+    expect(body).toEqual(state);
+  });
+
+  it("shows the zone app error when a required field is missing", async () => {
+    const fetcher = async () =>
+      new Response(JSON.stringify({ error: "Building is required for Showroom." }), { status: 400 });
+    await expect(savePlaces(state, fetcher as typeof fetch)).rejects.toThrow("Building is required for Showroom.");
+  });
+
+  it("uploads a map with its key", async () => {
+    let url = "";
+    const fetcher = async (input: RequestInfo | URL, init?: RequestInit) => {
+      url = String(input);
+      expect(init?.method).toBe("POST");
+      expect(init?.body).toBeInstanceOf(FormData);
+      return new Response(JSON.stringify({ name: "room-showroom.png" }), { status: 200 });
+    };
+    const file = new File([new Uint8Array([1, 2, 3])], "room.png", { type: "image/png" });
+    const uploaded = await uploadPlaceMap("room-showroom", file, fetcher as typeof fetch);
+    expect(url).toBe("/api/places/maps?key=room-showroom");
+    expect(uploaded.name).toBe("room-showroom.png");
   });
 });

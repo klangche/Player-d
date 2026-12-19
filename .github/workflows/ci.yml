@@ -87,6 +87,11 @@ jobs:
           pattern: deb-*
           merge-multiple: true
           path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vm-*
+          merge-multiple: true
+          path: assets
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ needs.version.outputs.beta }}

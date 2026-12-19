@@ -54,4 +54,42 @@ public class MixerStoreTests
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public void Matrix_routes_are_cleaned_saved_and_reloaded()
+    {
+        var path = TempFile();
+        try
+        {
+            var store = new MixerStore(path);
+            var saved = store.Replace(new MixerState
+            {
+                Matrix = new()
+                {
+                    new MixerRoute { Input = 2, Output = 3, Level = -6 },
+                    new MixerRoute { Input = 0, Output = 1, Level = -6 },
+                    new MixerRoute { Input = 1, Output = 257, Level = -6 },
+                    new MixerRoute { Input = 1, Output = 1, Level = 20 },
+                    new MixerRoute { Input = 1, Output = 1, Level = -100, Muted = true },
+                    new MixerRoute { Input = 256, Output = 256, Level = -3 },
+                },
+            });
+
+            Assert.Equal(3, saved.Matrix.Count);
+            Assert.Equal(1, saved.Matrix[0].Input);
+            Assert.Equal(1, saved.Matrix[0].Output);
+            Assert.Equal(-60, saved.Matrix[0].Level);
+            Assert.True(saved.Matrix[0].Muted);
+            Assert.Equal(256, saved.Matrix[2].Input);
+            Assert.Equal(-3, saved.Matrix[2].Level);
+
+            var reloaded = new MixerStore(path);
+            Assert.Equal(3, reloaded.Current.Matrix.Count);
+            Assert.Equal(2, reloaded.Current.Matrix[1].Input);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

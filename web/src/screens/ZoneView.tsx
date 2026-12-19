@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { LAYOUT_LABEL, SOURCE_LABEL, type SourceKind, type Zone } from "../mock";
+import { placeComplete } from "../places";
 import { useStore, type AnyZone } from "../store";
 import { Spectrum } from "../Spectrum";
 import { MIN_DB } from "../volume";
@@ -114,6 +115,7 @@ export function ZoneView({ slug }: { slug: string }) {
   const zone = store.zone(slug);
   const group = store.group(slug);
   const [newName, setNewName] = useState("");
+  const [renameMsg, setRenameMsg] = useState<string | null>(null);
 
   const item: AnyZone | undefined = group ?? zone;
   if (!item) {
@@ -131,6 +133,7 @@ export function ZoneView({ slug }: { slug: string }) {
     : Boolean(now);
   const memberZones = group ? store.zonesIn(group.slug) : [];
   const linked = zone ? store.linked(zone.slug) : [];
+  const place = zone ? store.place(zone.slug) : undefined;
 
   const setMaster = (level: number) =>
     group ? store.setGroup(group.slug, { master: level, muted: false }) : store.setZone(zone!.slug, { master: level, muted: false });
@@ -146,6 +149,12 @@ export function ZoneView({ slug }: { slug: string }) {
         <h1>{item.name}</h1>
         <Bang reason={group ? "Linked zones play in every zone of the group. Real sync needs the mixer (step 10)." : "Zone name and Dante map live in the app. Rename below; map speakers in Setup."} />
       </header>
+
+      {place && placeComplete(place) ? (
+        <p className="hint">
+          {place.building} · {place.floor} · {place.room} · <Link to="/places">Places</Link>
+        </p>
+      ) : null}
 
       <div className="now-playing">
         {now ? (
@@ -254,12 +263,19 @@ export function ZoneView({ slug }: { slug: string }) {
               type="button"
               className="button"
               disabled={!newName.trim()}
-              onClick={() => { store.renameZone(zone!.slug, newName); setNewName(""); }}
+              onClick={async () => {
+                const error = await store.renameZone(zone!.slug, newName);
+                setRenameMsg(error ?? "Zone renamed.");
+                if (!error) setNewName("");
+              }}
             >
               Rename zone
             </button>
           </div>
-          <p className="hint">Move this zone to another linked group in Zones, or unlink there.</p>
+          <p className="hint">
+            {renameMsg ?? "Move this zone to another linked group in Zones, or unlink there."} Building, floor, room and the
+            room map are set in <Link to="/places">Places</Link>.
+          </p>
         </>
       )}
     </section>

@@ -11,6 +11,17 @@ export interface ZoneSettings {
   port: number;
 }
 
+export interface NetworkInterfaceInfo {
+  name: string;
+  address: string;
+  status: string;
+}
+
+export interface NetworkSettings {
+  danteNic: string;
+  interfaces: NetworkInterfaceInfo[];
+}
+
 /** One Dante device = one speaker. Matches the zone app `DanteDevice`. */
 export interface DanteDevice {
   id: string;
@@ -114,6 +125,22 @@ export async function saveZone(settings: ZoneSettings, fetcher: typeof fetch = f
     throw new Error(`Save zone failed: ${response.status} – ${text}`);
   }
   return (await response.json()) as ZoneSettings;
+}
+
+export async function fetchNetwork(fetcher: typeof fetch = fetch): Promise<NetworkSettings> {
+  const response = await fetcher("/api/network");
+  if (!response.ok) throw await failure("Check Dante NIC", response);
+  return (await response.json()) as NetworkSettings;
+}
+
+export async function saveNetwork(danteNic: string, fetcher: typeof fetch = fetch): Promise<NetworkSettings> {
+  const response = await fetcher("/api/network", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ danteNic }),
+  });
+  if (!response.ok) throw await failure("Save Dante NIC", response);
+  return (await response.json()) as NetworkSettings;
 }
 
 export async function deleteZone(name: string, confirm: string, fetcher: typeof fetch = fetch): Promise<{deleted: boolean}> {
@@ -265,4 +292,157 @@ export async function saveZoneGroups(state: ZoneGroups, fetcher: typeof fetch = 
   });
   if (!response.ok) throw await failure("Save linked zones", response);
   return (await response.json()) as ZoneGroups;
+}
+
+/** Where the next linked zone sits: north, south, east or west. */
+export type LinkDirection = "north" | "south" | "east" | "west";
+
+/** One zone with its place in the building. Matches the zone app `PlaceZone`. */
+export interface PlaceZone {
+  slug: string;
+  building: string;
+  floor: string;
+  room: string;
+  zone: string;
+  /** Room map file name in the maps folder. Empty = no map. */
+  map: string;
+  direction: LinkDirection;
+  /** Position on the floor plan in percent (0..100). Null = auto place. */
+  x: number | null;
+  y: number | null;
+}
+
+/** One floor plan image. Matches the zone app `FloorPlan`. */
+export interface FloorPlan {
+  building: string;
+  floor: string;
+  map: string;
+}
+
+/** Matches the zone app `PlaceState`. */
+export interface PlaceState {
+  zones: PlaceZone[];
+  plans: FloorPlan[];
+}
+
+export async function fetchPlaces(fetcher: typeof fetch = fetch): Promise<PlaceState> {
+  const response = await fetcher("/api/places");
+  if (!response.ok) throw await failure("Load places", response);
+  const body = (await response.json()) as Partial<PlaceState>;
+  return { zones: body.zones ?? [], plans: body.plans ?? [] };
+}
+
+/** Replaces the whole place state. Returns the state from the zone app. */
+export async function savePlaces(state: PlaceState, fetcher: typeof fetch = fetch): Promise<PlaceState> {
+  const response = await fetcher("/api/places", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(state),
+  });
+  if (!response.ok) throw await failure("Save places", response);
+  return (await response.json()) as PlaceState;
+}
+
+/** Uploads one room map or floor plan. Returns the saved file name. */
+export async function uploadPlaceMap(
+  key: string,
+  file: File,
+  fetcher: typeof fetch = fetch,
+): Promise<{ name: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetcher(`/api/places/maps?key=${encodeURIComponent(key)}`, {
+    method: "POST",
+    body: form,
+  });
+  if (!response.ok) throw await failure("Upload map", response);
+  return (await response.json()) as { name: string };
+}
+
+/** One crosspoint in the Dante matrix: input (RX) feeds output (TX), 1..256. */
+export interface MixerRoute {
+  input: number;
+  output: number;
+  level: number;
+  muted: boolean;
+}
+
+/** Mixer state from /api/mixer. Matches the zone app `MixerState`. */
+export interface MixerState {
+  master: number;
+  muted: boolean;
+  sources: Record<string, MixerLevel>;
+  speakers: Record<string, MixerLevel>;
+  matrix: MixerRoute[];
+}
+
+/** One speaker output slot on the zone's Dante device. */
+export interface SpeakerOut {
+  id: string;
+  label: string;
+  channels: number;
+  startChannel: number;
+}
+
+/** One zone's speaker slots on the shared Dante device. Matches `ZoneAudio`. */
+export interface ZoneAudio {
+  slug: string;
+  name: string;
+  primary: boolean;
+  speakers: SpeakerOut[];
+}
+
+/** Channel layout from /api/mixer. Matches the zone app `SiteLayout`. */
+export interface MixerLayout {
+  speakers: SpeakerOut[];
+  zones?: ZoneAudio[];
+  txChannels: number;
+  rxChannels: number;
+  deviceName: string;
+  sampleRate: number;
+}
+
+/** Levels, layout and audio status from /api/mixer. */
+export interface MixerResponse {
+  state: MixerState;
+  layout: MixerLayout;
+  audio: { running: boolean; error: string | null };
+}
+
+export async function fetchMixer(fetcher: typeof fetch = fetch): Promise<MixerResponse> {
+  const response = await fetcher("/api/mixer");
+  if (!response.ok) throw await failure("Load mixer", response);
+  const body = (await response.json()) as Partial<MixerResponse>;
+  if (!body.state || !body.layout) throw new Error("The zone app did not answer the mixer check.");
+  const state = body.state;
+  const layout = body.layout;
+  return {
+    state: {
+      master: state.master ?? -12,
+      muted: state.muted === true,
+      sources: state.sources ?? {},
+      speakers: state.speakers ?? {},
+      matrix: Array.isArray(state.matrix) ? state.matrix : [],
+    },
+    layout: {
+      speakers: Array.isArray(layout.speakers) ? layout.speakers : [],
+      zones: Array.isArray(layout.zones) ? layout.zones : undefined,
+      txChannels: layout.txChannels ?? 2,
+      rxChannels: layout.rxChannels ?? 2,
+      deviceName: layout.deviceName ?? "",
+      sampleRate: layout.sampleRate ?? 48000,
+    },
+    audio: { running: body.audio?.running === true, error: body.audio?.error ?? null },
+  };
+}
+
+/** Replaces the whole mixer state. Returns the state from the zone app. */
+export async function saveMixer(state: MixerState, fetcher: typeof fetch = fetch): Promise<MixerState> {
+  const response = await fetcher("/api/mixer", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(state),
+  });
+  if (!response.ok) throw await failure("Save mixer", response);
+  return (await response.json()) as MixerState;
 }

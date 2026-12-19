@@ -52,6 +52,8 @@ same entries in a left rail. The other screens below are not tabs.
 | Screen   | Route              | Content                              |
 | -------- | ------------------ | ------------------------------------ |
 | Zones    | `/`                | zone cards with now playing, volume  |
+| Mixer    | `/mixer`           | full Dante matrix (section 5)        |
+| Places   | `/places`          | buildings, floors, rooms, maps, layout |
 | Zone     | `/z/:slug`         | zone view (section 4)                |
 | Combined zone | `/g/:slug`    | one zone view for a linked group     |
 | Setup    | `/setup/dante`     | Dante controller (section 5)         |
@@ -200,12 +202,42 @@ v Mic-in  192.168.1.40 48k | Amp-1 Rx 3        Kitchen     Ceiling        Mono L
 - Manual entry (device name + channel) is available when discovery is
   incomplete.
 
-Each zone app is one zone. The Dante name, NIC and channel count come
-from `/etc/player-d/zone.env` (see `docs/install.md`); the zone name,
-speakers and levels are set in the GUI. A new zone has the name `Zone`
-until you set one. Adding a zone means creating another VM or container
-and running the installer, not filling a free slot. Delete asks for the
-exact zone name.
+One VM or LXC container runs the complete system: every building, floor,
+room and zone, and all Dante speakers. The Dante name and channel count
+come from `/etc/player-d/zone.env` (see `docs/install.md`). The Dante
+NIC is seeded from that file and can be changed in Settings > Network;
+the places, speakers and levels are set in the GUI.
+
+**Places** (`/places`) is the building, floor, room and zone menu:
+
+- Every zone has a building, a floor, a room and a zone name. These four
+  fields are required for every new or edited zone; a zone without them
+  shows "Not set" until it is edited.
+- One room map per room (PNG, JPG or WebP, up to 5 MB) and one floor plan
+  per building and floor. On a floor plan, drag each room to its place
+  on the plan; linked rooms move together.
+- Linked zones sit next to each other with no gap, in the chosen
+  direction: north, south, east or west. Without a floor plan, rooms
+  wrap side by side or underneath as space fits, and linked rooms still
+  have no gap.
+- Delete asks for the exact zone name.
+- One VM or container covers the whole site. Rooms, floors, buildings and
+  zones have no fixed limit.
+
+### Full mixer (`/mixer`)
+
+The Mixer tab is the full Dante matrix: every Dante input channel (RX,
+1..256) can feed every speaker output channel (TX, 1..256). Each
+junction has a level in dB and a mute. The screen shows a 32 x 32 window
+of the matrix, a map of the 32-channel blocks, a junction panel and the
+patch list. Each route is capped by the master level of the zone that
+owns its output. One app and one Inferno device run every zone: speaker
+channels (TX) are allocated to zones in place order and each zone has
+its own master, mute and levels. The matrix saves in
+`/config/mixer.json` and the audio loop reads it. The matrix is the
+only path from Dante inputs to outputs: no route means no Dante input
+reaches that output. Local Spotify and AirPlay receivers feed the
+primary zone only. The design is described in `docs/design-mixer.md`.
 
 ## 6. Settings
 
@@ -214,7 +246,7 @@ Cards, each saved on its own:
 | Card     | Content                                                        |
 | -------- | -------------------------------------------------------------- |
 | Account  | change password, sign out of all sessions                      |
-| Network  | read-only: Dante NIC, host name, web port, sample rate (set in `/etc/player-d/zone.env`, see `docs/install.md`); editable: latency |
+| Network  | editable: Dante NIC, picked from the host network interfaces; a hint says to add a second network card in Proxmox when only one is found. Restart the zone service to apply. Read-only: host name, web port, sample rate (set in `/etc/player-d/zone.env`, see `docs/install.md`); editable: latency |
 | Services | Spotify, AirPlay, Tidal: enabled, status, restart; Spotify bitrate |
 | Defaults | default levels for new zones and speakers, power-on mute       |
 | License  | license holder, edition, issue date, import a license file     |

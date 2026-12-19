@@ -1,24 +1,43 @@
 [
-  { "name": "Zones list and zone view", "state": "works", "note": "Mock list; the levels and the active source save in the zone app." },
+  {
+    "name": "Zones list and zone view",
+    "state": "works",
+    "note": "The zone list and names come from the places in the zone app when it answers; speakers, sources and now playing are mock data."
+  },
+  {
+    "name": "Buildings, floors, rooms and zones",
+    "state": "works",
+    "note": "Building, floor, room and zone name are required for every new or edited zone. Saved in /var/lib/player-d/places.json in the zone app."
+  },
+  {
+    "name": "Room maps, floor plans and room layout",
+    "state": "works",
+    "note": "Room maps and floor plans (PNG, JPG or WebP, up to 5 MB) save in /var/lib/player-d/maps. Linked zones sit next to each other with no gap in the chosen direction (north, south, east or west); other rooms wrap side by side or underneath."
+  },
   {
     "name": "Max, source, speaker levels in dB",
     "state": "works",
-    "note": "Saved in /config/levels.json in the zone app, with the active source. Zone max limits sources and speakers."
+    "note": "Saved in /config/levels.json in the zone app, with the active source. Every zone's master, mute and levels feed the audio mixer; the primary zone falls back to mixer.json. Zone max limits sources and speakers."
   },
   {
     "name": "Dante Rx patch table and rules",
     "state": "works",
-    "note": "Saved in /config/dante.json in the zone app; nothing is sent to a device yet."
+    "note": "Maps Dante speaker channels to zones. Saved in /config/dante.json in the zone app; nothing is sent to a device yet."
   },
   {
-    "name": "Dante Tx (inputs into a zone)",
+    "name": "Dante matrix mixer (256 x 256)",
     "state": "works",
-    "note": "Speaker mapped per Dante device; free zone grouping"
+    "note": "Any Dante input channel (RX) routes to any speaker output channel (TX) with a level and mute. One app and one Inferno device run every zone: speaker channels are allocated to zones in place order and each route is capped by the master level of the zone that owns its output. Saved in /config/mixer.json and read by the audio loop. Local Spotify and AirPlay receivers feed the primary zone only. Subscriptions to real Dante devices are not sent yet."
   },
   {
     "name": "Zone structure editing",
     "state": "works",
     "note": "Name, Dante name, channels and speakers are saved in /config/zone.json. The zone env file holds the Dante name and IP; the GUI holds the rest."
+  },
+  {
+    "name": "Dante NIC selection",
+    "state": "works",
+    "note": "Settings > Network lists the host network interfaces with name and IPv4 address. Pick the Dante NIC. If only one interface is found, a hint says to add a second network card in Proxmox. Saved in /var/lib/player-d/dante-nic; restart the zone service to apply. Not checked on a Proxmox VM with two network cards."
   },
   {
     "name": "Zone groups (linked zones)",

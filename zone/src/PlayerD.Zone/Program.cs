@@ -32,9 +32,20 @@ var zoneStore = new ZoneStore(zoneFile, seed);
 var danteFile = StateFile("PLAYERD_DANTE_FILE", "dante.json");
 var danteStore = new DanteStore(danteFile);
 
+// Dante NIC chosen in Settings > Network. player-d-zone-start reads the
+// same plain file before it starts Statime and the app.
+var danteNicFile = StateFile("PLAYERD_DANTE_NIC_FILE", "dante-nic");
+var networkStore = new DanteNetworkStore(danteNicFile, builder.Configuration["PLAYERD_DANTE_NIC"]);
+
 // Linked zones config file.
 var groupsFile = StateFile("PLAYERD_GROUPS_FILE", "groups.json");
 var groupStore = new GroupStore(groupsFile);
+
+// Site layout: every zone with its building, floor and room, room maps
+// and floor plans. One app runs the whole site, so this has no fixed size.
+var placesFile = StateFile("PLAYERD_PLACES_FILE", "places.json");
+var placeStore = new PlaceStore(placesFile, zoneStore.Current.Name);
+var mapsDir = StateFile("PLAYERD_MAPS_DIR", "maps");
 
 // Mixer levels.
 var mixerFile = StateFile("PLAYERD_MIXER_FILE", "mixer.json");
@@ -73,9 +84,15 @@ builder.WebHost.UseUrls($"http://+:{(zoneStore.Current.Port)}");
 
 var app = builder.Build();
 
-// One Dante device: inputs (RX) and one output per speaker channel (TX).
-Func<MixerLayout> currentLayout = () =>
-    MixerLayout.From(zoneStore.Current, danteStore.Current.Patch, inputs, sampleRate);
+// One Dante device for every zone: inputs (RX) and speaker outputs (TX)
+// allocated to the zones in place order.
+Func<SiteLayout> currentLayout = () =>
+    SiteLayout.From(
+        zoneStore.Current,
+        placeStore.Current.Zones ?? new List<PlaceZone>(),
+        danteStore.Current.Patch,
+        inputs,
+        sampleRate);
 
 // Spotify Connect receiver: librespot writes PCM to a FIFO.
 var spotifyFifo = builder.Configuration["PLAYERD_SPOTIFY_FIFO"] ?? "/tmp/spotify.fifo";
@@ -85,7 +102,7 @@ var spotify = new SpotifyAudio(spotifyFifo, sampleRate, zoneStore.Current.Name, 
 var airplayFifo = builder.Configuration["PLAYERD_AIRPLAY_FIFO"] ?? "/tmp/airplay.fifo";
 var airplay = new AirplayAudio(airplayFifo, sampleRate, zoneStore.Current.Name, app.Logger);
 
-var mixer = new MixerEngine(mixerStore, currentLayout, app.Logger, spotify, airplay);
+var mixer = new MixerEngine(mixerStore, levelsStore, currentLayout, app.Logger, spotify, airplay);
 mixer.Start();
 spotify.Start();
 airplay.Start();
@@ -222,6 +239,27 @@ app.MapPut("/api/zone", (ZoneEdit update) =>
     return Results.BadRequest(new { error = "Unknown action: " + update.Action });
 });
 
+// ---- Network endpoints ----
+
+// GET /api/network – current Dante NIC and every host interface.
+app.MapGet("/api/network", () => Results.Ok(new
+{
+    danteNic = networkStore.Current,
+    interfaces = networkStore.Interfaces(),
+}));
+
+// PUT /api/network – save the Dante NIC. A service restart applies it.
+app.MapPut("/api/network", (NetworkEdit update) =>
+{
+    var error = networkStore.Save(update.DanteNic);
+    if (error != null) return Results.BadRequest(new { error });
+    return Results.Ok(new
+    {
+        danteNic = networkStore.Current,
+        interfaces = networkStore.Interfaces(),
+    });
+});
+
 // ---- Dante manager endpoints ----
 
 // GET /api/dante/devices – list Dante speakers/devices
@@ -281,11 +319,55 @@ app.MapPut("/api/mixer", (MixerState state) => Results.Ok(mixerStore.Replace(sta
 
 // ---- WebGUI zone levels ----
 
+// The web page keys levels by the zone slug (lowercase words joined by -).
+static string ZoneSlug(string name)
+{
+    var text = new string(name.ToLowerInvariant()
+        .Select(c => char.IsLetterOrDigit(c) ? c : '-')
+        .ToArray());
+    while (text.Contains("--"))
+    {
+        text = text.Replace("--", "-");
+    }
+    return text.Trim('-');
+}
+
 // GET /api/levels – the saved levels and active source per zone.
 app.MapGet("/api/levels", () => Results.Ok(levelsStore.Current));
 
-// PUT /api/levels – replace the levels; a reload reads them back.
-app.MapPut("/api/levels", (LevelsState state) => Results.Ok(levelsStore.Replace(state)));
+// PUT /api/levels – replace the levels and feed the current zone's
+// levels into the audio mixer, so the sliders reach the speakers.
+app.MapPut("/api/levels", (LevelsState state) =>
+{
+    var saved = levelsStore.Replace(state);
+    var name = zoneStore.Current.Name;
+    var slug = ZoneSlug(name);
+    var zone = saved.Zones?
+        .Where(item => string.Equals(item.Key, slug, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(item.Key, name, StringComparison.OrdinalIgnoreCase))
+        .Select(item => item.Value)
+        .FirstOrDefault();
+    if (zone is not null)
+    {
+        // The web page keys speakers as sp-<patch id>; the audio loop keys
+        // them by the patch id from MixerLayout. Drop the prefix so the
+        // speaker sliders reach the mixer.
+        var speakers = new Dictionary<string, MixerLevel>();
+        foreach (var (key, level) in zone.Speakers ?? new Dictionary<string, MixerLevel>())
+        {
+            var id = key.StartsWith("sp-", StringComparison.Ordinal) ? key[3..] : key;
+            speakers[id] = level;
+        }
+        mixerStore.Replace(mixerStore.Current with
+        {
+            Master = zone.Master,
+            Muted = zone.Muted,
+            Sources = zone.Sources ?? new Dictionary<string, MixerLevel>(),
+            Speakers = speakers,
+        });
+    }
+    return Results.Ok(saved);
+});
 
 // ---- Spotify Connect endpoints ----
 
@@ -329,6 +411,63 @@ app.MapPut("/api/groups", (ZoneGroupState state) =>
 {
     var err = groupStore.Replace(state);
     return err != null ? Results.BadRequest(new { error = err }) : Results.Ok(groupStore.Current);
+});
+
+// ---- Places (buildings, floors, rooms, zone layout) endpoints ----
+
+// GET /api/places – every zone place and every floor plan.
+app.MapGet("/api/places", () => Results.Ok(placeStore.Current));
+
+// PUT /api/places – replace the whole place state. Building, floor, room
+// and zone name are required for every zone.
+app.MapPut("/api/places", (PlaceState state) =>
+{
+    var err = placeStore.Replace(state);
+    if (err != null) return Results.BadRequest(new { error = err });
+    // Zones or their order changed: the speaker slots moved.
+    mixer.Restart();
+    return Results.Ok(placeStore.Current);
+});
+
+// POST /api/places/maps?key=room-<slug> or floor-<building>-<floor>
+// Upload one room map or floor plan image (PNG, JPG or WebP, up to 5 MB).
+app.MapPost("/api/places/maps", async (HttpContext context) =>
+{
+    var key = PlaceStore.SafeMapName(context.Request.Query["key"]);
+    if (key.Length == 0) return Results.BadRequest(new { error = "A map key is required." });
+    if (!context.Request.HasFormContentType) return Results.BadRequest(new { error = "Send the image as a form file." });
+    var form = await context.Request.ReadFormAsync();
+    var file = form.Files.FirstOrDefault();
+    if (file is null || file.Length == 0) return Results.BadRequest(new { error = "Pick an image file." });
+    if (file.Length > 5 * 1024 * 1024) return Results.BadRequest(new { error = "The image is larger than 5 MB." });
+    var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+    if (extension is not (".png" or ".jpg" or ".jpeg" or ".webp"))
+    {
+        return Results.BadRequest(new { error = "Use a PNG, JPG or WebP image." });
+    }
+    var name = key + extension;
+    Directory.CreateDirectory(mapsDir);
+    await using (var stream = File.Create(Path.Combine(mapsDir, name)))
+    {
+        await file.CopyToAsync(stream);
+    }
+    return Results.Ok(new { name });
+});
+
+// GET /api/places/maps/{name} – serve a saved room map or floor plan.
+app.MapGet("/api/places/maps/{name}", (string name) =>
+{
+    var safe = PlaceStore.SafeMapName(name);
+    var path = Path.Combine(mapsDir, safe);
+    if (safe.Length == 0 || !File.Exists(path)) return Results.NotFound();
+    var type = Path.GetExtension(safe) switch
+    {
+        ".png" => "image/png",
+        ".jpg" or ".jpeg" => "image/jpeg",
+        ".webp" => "image/webp",
+        _ => "application/octet-stream",
+    };
+    return Results.File(path, type);
 });
 
 // ---- The WebGUI (built React app in wwwroot); unknown paths fall back to index.html so client-side routes work.
