@@ -56,7 +56,9 @@ jobs:
           if git diff --quiet FETCH_HEAD HEAD -- \
               .github/workflows/native.yml \
               scripts/build-native.sh \
-              scripts/native-refs.sh; then
+              scripts/native-refs.sh \
+              scripts/build-deb.sh \
+              scripts/build-vm-image.sh; then
             echo "needed=false" >> "$GITHUB_OUTPUT"
           else
             echo "needed=true" >> "$GITHUB_OUTPUT"
