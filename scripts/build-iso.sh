@@ -55,6 +55,9 @@ docker run --rm -v "$work/payload:/payload" debian:bookworm sh -euc '
     apt-get update -qq
     apt-get install -y -qq --no-install-recommends --download-only /payload/player-d-zone.deb libicu72 openssh-server
     cp /var/cache/apt/archives/*.deb /payload/debs/
+    # The installed system already has this one, tied to the exact version of
+    # dbus. Without the new one here, apt removes it and then stops.
+    (cd /payload/debs && apt-get download -qq dbus-user-session)
     DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends /payload/player-d-zone.deb >/dev/null
     for file in /usr/bin/statime /usr/bin/librespot /usr/bin/shairport-sync /usr/bin/nqptp \
         /usr/lib/x86_64-linux-gnu/alsa-lib/libasound_module_pcm_inferno.so; do

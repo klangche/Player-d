@@ -1,3 +1,3 @@
 Type: Fixed
-Summary: The ISO install test prints the installer's log when the install fails.
+Summary: The installer ISO installs the zone package instead of stopping at a package error.
 Breaking: no
