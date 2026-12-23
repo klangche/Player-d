@@ -22,9 +22,10 @@ memory, a 16 GB disk and a wired network card on the Dante network.
   Use a bridge for the network card, not NAT: Dante needs multicast and
   PTP on the same LAN.
 
-The installer asks for language, network, user, password and disk. The
-disk you choose is erased. When it has restarted, sign in on the console
-and run:
+The installer asks for language, time zone, network, users, passwords
+and disk. The disk you choose is erased. Leave the root password empty,
+so your user gets `sudo`. (If you set one, use `su -` and leave out
+`sudo`.) When it has restarted, sign in on the console and run:
 
 ```sh
 sudo player-d-zone setup              # zone name, Dante name, network card, channels
@@ -60,7 +61,8 @@ The package installs:
 - `/etc/player-d/zone.env`, `/etc/player-d/statime.toml`, `/etc/asound.conf`
 - `/lib/systemd/system/player-d-zone.service`, with the system user
   `player-d`
-- state in `/var/lib/player-d` and logs in `/var/log/player-d`
+- state in `/var/lib/player-d`; logs in the journal
+  (`journalctl -u player-d-zone`)
 
 An upgrade keeps the config files and the state folder.
 
@@ -91,7 +93,7 @@ Check the API. Health needs no login; other calls need a session:
 ```sh
 curl -s http://127.0.0.1:8080/api/health
 curl -s -c /tmp/pd.jar -H 'Content-Type: application/json' \
-     -d '{"password":"<first-run password>"}' \
+     -d '{"password":"<your password>"}' \
      http://127.0.0.1:8080/api/auth/login
 curl -s -b /tmp/pd.jar http://127.0.0.1:8080/api/airplay
 ```
@@ -133,7 +135,7 @@ Set these as environment variables before you run the installer.
 | `PLAYERD_CHANNELS`   | `2`          | Speaker output channels (TX)             |
 | `PLAYERD_SPEAKERS`   | `Main`       | Comma-separated speaker names            |
 | `PLAYERD_INPUTS`     | `2`          | Dante input channels (RX)                |
-| `PLAYERD_SAMPLE_RATE`| `48000`      | `48000` or `96000`                       |
+| `PLAYERD_SAMPLE_RATE`| `48000`      | `44100`, `48000` or `96000`                       |
 | `PLAYERD_DANTE_NIC`  | `eth0`       | Interface on the Dante network. A NIC saved in Settings > Network (`/var/lib/player-d/dante-nic`) wins. |
 | `PLAYERD_AIRPLAY`    | `0`          | `1` starts the AirPlay timing helper (nqptp). It uses the same ports (UDP 319, 320) as the Dante clock, so do not set it on a Dante machine. AirPlay does not work without it |
 | `PLAYERD_HTTP_PORT`  | `8080`       | Web page port                            |
@@ -142,8 +144,11 @@ Set these as environment variables before you run the installer.
 | `PLAYERD_COMPONENTS` | `all`        | `all` or `app` (demo)                    |
 | `PLAYERD_NO_SYSTEMD` | `0`          | `1` skips the systemd unit               |
 
-The values are saved in `/etc/player-d/zone.env`. To change a setting
-later, edit that file and run `systemctl restart player-d-zone`.
+The values are saved in `/etc/player-d/zone.env`. The zone name, Dante
+name, channels, speakers and port are read from it on the first start
+only. Later, change the zone name in Places and the Dante name, channels
+and speakers in Settings > Zone, or run `sudo player-d-zone setup`. For
+other settings, edit the file and run `systemctl restart player-d-zone`.
 
 ## VM setup
 
@@ -201,8 +206,6 @@ for Dante. Keep the Dante interface on a macvlan or physical link.
 ```sh
 systemctl status player-d-zone
 curl -s http://127.0.0.1:8080/api/health
-curl -s http://127.0.0.1:8080/api/mixer
-curl -s http://127.0.0.1:8080/api/airplay
 journalctl -u player-d-zone -f
 ```
 
@@ -213,10 +216,11 @@ free, and the capabilities `CAP_NET_ADMIN` and `CAP_SYS_NICE`. It prints
 pass or FAIL per line and exits 1 when a check fails:
 
 ```sh
-PLAYERD_DANTE_NIC=eth0 dotnet /opt/player-d/PlayerD.Zone.dll doctor
+PLAYERD_DANTE_NIC=eth0 dotnet /opt/player-d/app/PlayerD.Zone.dll doctor
 ```
 
-Then open the web page and the Dante controller.
+With the ISO or the `.deb`, run `sudo player-d-zone doctor` instead.
+Then open the web page and Dante Controller.
 
 ## Update
 
@@ -226,7 +230,8 @@ git pull
 sudo sh install/install-zone.sh
 ```
 
-The installer keeps the state folder and `/etc/player-d/zone.env`.
+The installer keeps the state folder but writes `/etc/player-d/zone.env`
+again, so pass your settings again, including `PLAYERD_DANTE_NIC`.
 
 ## Data and secrets
 
@@ -236,7 +241,7 @@ The installer keeps the state folder and `/etc/player-d/zone.env`.
   that already has `/config` keeps using it. Back up that folder.
 - No secret is needed to start. The app generates the admin password on
   the first start.
-- A license key is entered in Settings, not in this file.
+- Licensing is not built yet.
 
 ## Limits
 

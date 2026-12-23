@@ -17,7 +17,7 @@ Keep AirPlay off (`PLAYERD_AIRPLAY=0`, the default).
 ## Steps
 
 1. On the Player-d machine, run `sudo player-d-zone doctor`. Every line
-   should say pass.
+   should say pass. (ISO and `.deb` installs.)
 2. In the web page, open Places and check the zone name.
 3. Open Speakers. Add the Dante speaker (name and channel count), then
    map its channel to the zone. Note the value under Send from, for
@@ -51,7 +51,7 @@ ip -br addr
 
 | Symptom | Look at |
 | ------- | ------- |
-| Player-d not in Dante Controller | Network card: rerun `sudo player-d-zone setup`. A VM needs a bridged card. |
+| Player-d not in Dante Controller | Network card: rerun `sudo player-d-zone setup`, then `sudo systemctl restart player-d-zone`. A VM needs a bridged card. |
 | Subscription not green | A Dante clock master must be on the network; any Dante device can be it. |
 | Zone not in Spotify | Phone and Player-d must be on the same network, or routed with mDNS. |
 | Green, but silent | Zone or speaker muted; the Mixer page shows whether the audio loop runs. |
