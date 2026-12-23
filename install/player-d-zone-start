@@ -24,6 +24,15 @@ if [ -r "$config_dir/dante-nic" ]; then
         dante_nic="$saved_nic"
     fi
 fi
+# A fresh machine names its interfaces enp1s0, ens18 and so on. When the
+# chosen one does not exist, use the one with the default route.
+if [ ! -e "/sys/class/net/$dante_nic" ] && command -v ip >/dev/null 2>&1; then
+    found="$(ip -4 route show default | awk '{ print $5; exit }')"
+    if [ -n "$found" ]; then
+        echo "player-d: no interface $dante_nic, using $found" >&2
+        dante_nic="$found"
+    fi
+fi
 export PLAYERD_DANTE_NIC="$dante_nic"
 
 mkdir -p /tmp "$config_dir"
