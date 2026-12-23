@@ -344,7 +344,6 @@ export function StoreProvider({ demo, children }: { demo: boolean; children: Rea
           await saveLevels(mergeLevels(server, levelsPayload(zonesRef.current), slugs));
           setLevelsError(null);
         } catch (error) {
-          slugs.forEach((slug) => dirtyZones.current.add(slug));
           setLevelsError(messageOf(error));
         } finally {
           levelsSaving.current -= 1;
@@ -434,12 +433,13 @@ export function StoreProvider({ demo, children }: { demo: boolean; children: Rea
     const refresh = async () => {
       if (document.visibilityState !== "visible") return;
       const seen = levelsChanges.current;
+      const idle = levelsSaving.current === 0;
       try {
         const [spotify, airplay, levels] = await Promise.all([fetchSpotify(), fetchAirPlay(), fetchLevels()]);
         if (!alive) return;
         setZones((current) =>
           applyReceivers(
-            seen === levelsChanges.current && levelsSaving.current === 0 ? applyLevels(current, levels) : current,
+            idle && seen === levelsChanges.current && levelsSaving.current === 0 ? applyLevels(current, levels) : current,
             spotify,
             airplay,
           ),

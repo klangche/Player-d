@@ -300,7 +300,7 @@ export interface LevelsState {
 }
 
 export async function fetchLevels(fetcher: typeof fetch = fetch): Promise<LevelsState> {
-  const response = await fetcher("/api/levels");
+  const response = await fetcher("/api/levels", { signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw await failure("Load levels", response);
   return (await response.json()) as LevelsState;
 }
@@ -309,6 +309,7 @@ export async function fetchLevels(fetcher: typeof fetch = fetch): Promise<Levels
 export async function saveLevels(state: LevelsState, fetcher: typeof fetch = fetch): Promise<LevelsState> {
   const response = await fetcher("/api/levels", {
     method: "PUT",
+    signal: AbortSignal.timeout(5000),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(state),
   });
