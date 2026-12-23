@@ -1,44 +1,41 @@
-# Installing Player-d on a VM or LXC container
+# Installing Player-d
 
-One Linux VM or LXC container runs the complete Player-d system for a
-whole site: every building, floor, room and zone, and all Dante
-speakers. This guide installs it on a Debian or Ubuntu machine, VM or
-LXC container.
+One machine runs Player-d for a whole site: every building, floor, room
+and zone, and all Dante speakers. Install it from the ISO, on a virtual
+machine or on real hardware.
 
-## VM or LXC?
+To check that sound works, follow [sound-test.md](sound-test.md) after
+the install.
 
-| You want | Use |
-| -------- | --- |
-| The smallest footprint | LXC (one kernel, less memory) |
-| A known, isolated machine | A VM |
+## Install from the ISO (recommended)
 
-LXC starts in about a second and uses less memory than a VM. It passes
-the Dante NIC through with a macvlan interface. A VM is the safer choice
-when you want a full kernel boundary or your team already manages VM
-images.
+The file is `player-d-<version>-amd64.iso`, attached to every beta
+pre-release and release. It is a Debian 12 installer that also installs
+Player-d and everything it needs, without a network connection.
 
-## What you get
+You need a 64-bit Intel or AMD machine (or VM) with 2 cores, 2 GB
+memory, a 16 GB disk and a wired network card on the Dante network.
 
-- The zone app and the React WebGUI on a local port.
-- Inferno, the virtual Dante soundcard, shared by all zones: each zone
-  has its own speaker channels, master, mute and levels.
-- Statime, the PTPv1 clock slave.
-- librespot (Spotify Connect), shairport-sync (AirPlay 2) and nqptp.
-- A systemd unit that starts the zone on boot.
+- **Hardware:** write the ISO to a USB stick (for example with
+  balenaEtcher or `dd`) and boot from it.
+- **Proxmox:** upload the ISO, then create a VM with it as the CD drive.
+  Use a bridge for the network card, not NAT: Dante needs multicast and
+  PTP on the same LAN.
 
-## Requirements
+The installer asks for language, time zone, network, users, passwords
+and disk. The disk you choose is erased. Leave the root password empty,
+so your user gets `sudo`. (If you set one, use `su -` and leave out
+`sudo`.) When it has restarted, sign in on the console and run:
 
-- Debian 12 (bookworm) or Ubuntu 24.04, amd64 or arm64.
-- Root access.
-- Network access while the installer runs. It builds from source.
-- One network interface on the Dante network. Gigabit is required for
-  large channel counts.
-- An account and hardware for live Spotify and AirPlay checks.
+```sh
+sudo player-d-zone setup              # zone name, Dante name, network card, channels
+                                      # (after speakers are mapped, only the card changes)
+sudo systemctl restart player-d-zone
+sudo journalctl -u player-d-zone | grep -i password
+```
 
-One VM or LXC container per site. Rooms, floors, buildings and zones
-are added in the web page under Places; you do not install one machine
-per zone. The install command only sets the machine's Dante name, NIC
-and channels.
+Open `http://<machine address>:8080` and sign in with that password. You
+set your own at the first sign-in.
 
 ## Install the package (.deb)
 
@@ -48,14 +45,13 @@ The package ships the built app, WebGUI and native components, so the
 target needs no compiler.
 
 ```sh
-sudo apt-get install -y aspnetcore-runtime-8.0   # Debian 12: see the note below
-sudo dpkg -i player-d-zone_<version>_amd64.deb
+sudo apt-get install -y ./player-d-zone_<version>_amd64.deb   # see the .NET note below
 sudo player-d-zone setup                         # zone name, Dante name, NIC, channels, speakers
 sudo systemctl restart player-d-zone
 ```
 
-Debian 12 needs the Microsoft .NET 8 packages for
-`aspnetcore-runtime-8.0`; Ubuntu 24.04 has it in `universe`.
+The package is built for Debian 12. It needs `aspnetcore-runtime-8.0`
+from the Microsoft package repository. Add that repository first.
 
 The package installs:
 
@@ -66,64 +62,15 @@ The package installs:
 - `/etc/player-d/zone.env`, `/etc/player-d/statime.toml`, `/etc/asound.conf`
 - `/lib/systemd/system/player-d-zone.service`, with the system user
   `player-d`
-- state in `/var/lib/player-d` and logs in `/var/log/player-d`
+- state in `/var/lib/player-d`; logs in the journal
+  (`journalctl -u player-d-zone`)
 
-An upgrade with `dpkg -i` keeps the config files and the state folder.
+An upgrade keeps the config files and the state folder.
 
-## Proxmox VM template (qcow2)
+## Requirements for a manual install
 
-Every beta pre-release and release also attaches a Debian 12 VM image:
-`player-d-zone-<version>-amd64.qcow2`. It has the .NET 8 runtime and the
-zone package installed, the zone service enabled and cloud-init in place.
-Upload it once to Proxmox as a VM template, then clone one VM for your
-site.
-
-Upload `player-d-zone-<version>-amd64.qcow2` to the Proxmox host, for
-example with `scp`, then run these commands on the host. Replace `900`
-(the template VM ID), `local-lvm` and the version:
-
-```sh
-qm create 900 --name player-d-zone-template --memory 2048 --cores 2 \
-   --net0 virtio,bridge=vmbr0 --scsihw virtio-scsi-pci --ostype l26
-qm importdisk 900 player-d-zone-<version>-amd64.qcow2 local-lvm
-qm set 900 --scsi0 local-lvm:vm-900-disk-0 --ide2 local-lvm:cloudinit \
-   --boot order=scsi0 --serial0 socket --vga serial0 --agent enabled=1
-qm set 900 --ciuser debian --sshkeys ~/.ssh/authorized_keys
-qm template 900
-```
-
-Use the Cloud-Init tab in the Proxmox web page instead of the `qm set`
-login line if you prefer to set the user, password or SSH key there. The
-image user is `debian`.
-
-Clone one VM for the site:
-
-```sh
-qm clone 900 101 --name player-d --full
-```
-
-Start the clone. On first boot cloud-init sets the host name, the login
-and DHCP. Then set up the machine:
-
-```sh
-ssh debian@<vm-ip>
-sudo player-d-zone setup
-sudo systemctl restart player-d-zone
-```
-
-Notes:
-
-- Add a second network interface on the Dante network in Proxmox
-  Hardware. Pick it in `player-d-zone setup`, or later in Settings >
-  Network: the list shows each interface name and IPv4 address. Select
-  the Dante NIC and restart the zone service.
-  Proxmox names NICs `ens18`, `ens19`, not `eth0`.
-- Use a bridge for the Dante interface. Do not use NAT; Dante needs
-  multicast and PTP on the same LAN.
-- The image disk is 8 GB. Grow it in Proxmox Hardware > Disk > Resize
-  before you start the VM if you need more room.
-- The first boot starts the service with the default `eth0` settings.
-  Run `player-d-zone setup` to set the NIC and the zone settings.
+The ISO needs none of this. The sections below install on an existing
+Linux machine or container.
 
 ## Quick demo (no Dante hardware)
 
@@ -147,7 +94,7 @@ Check the API. Health needs no login; other calls need a session:
 ```sh
 curl -s http://127.0.0.1:8080/api/health
 curl -s -c /tmp/pd.jar -H 'Content-Type: application/json' \
-     -d '{"password":"<first-run password>"}' \
+     -d '{"password":"<your password>"}' \
      http://127.0.0.1:8080/api/auth/login
 curl -s -b /tmp/pd.jar http://127.0.0.1:8080/api/airplay
 ```
@@ -189,7 +136,7 @@ Set these as environment variables before you run the installer.
 | `PLAYERD_CHANNELS`   | `2`          | Speaker output channels (TX)             |
 | `PLAYERD_SPEAKERS`   | `Main`       | Comma-separated speaker names            |
 | `PLAYERD_INPUTS`     | `2`          | Dante input channels (RX)                |
-| `PLAYERD_SAMPLE_RATE`| `48000`      | `48000` or `96000`                       |
+| `PLAYERD_SAMPLE_RATE`| `48000`      | `44100`, `48000` or `96000`                       |
 | `PLAYERD_DANTE_NIC`  | `eth0`       | Interface on the Dante network. A NIC saved in Settings > Network (`/var/lib/player-d/dante-nic`) wins. |
 | `PLAYERD_AIRPLAY`    | `0`          | `1` starts the AirPlay timing helper (nqptp). It uses the same ports (UDP 319, 320) as the Dante clock, so do not set it on a Dante machine. AirPlay does not work without it |
 | `PLAYERD_HTTP_PORT`  | `8080`       | Web page port                            |
@@ -198,8 +145,11 @@ Set these as environment variables before you run the installer.
 | `PLAYERD_COMPONENTS` | `all`        | `all` or `app` (demo)                    |
 | `PLAYERD_NO_SYSTEMD` | `0`          | `1` skips the systemd unit               |
 
-The values are saved in `/etc/player-d/zone.env`. To change a setting
-later, edit that file and run `systemctl restart player-d-zone`.
+The values are saved in `/etc/player-d/zone.env`. The zone name, Dante
+name, channels, speakers and port are read from it on the first start
+only. Later, change the zone name in Places and the Dante name, channels
+and speakers in Settings > Zone. For
+other settings, edit the file and run `systemctl restart player-d-zone`.
 
 ## VM setup
 
@@ -257,8 +207,6 @@ for Dante. Keep the Dante interface on a macvlan or physical link.
 ```sh
 systemctl status player-d-zone
 curl -s http://127.0.0.1:8080/api/health
-curl -s http://127.0.0.1:8080/api/mixer
-curl -s http://127.0.0.1:8080/api/airplay
 journalctl -u player-d-zone -f
 ```
 
@@ -269,10 +217,11 @@ free, and the capabilities `CAP_NET_ADMIN` and `CAP_SYS_NICE`. It prints
 pass or FAIL per line and exits 1 when a check fails:
 
 ```sh
-PLAYERD_DANTE_NIC=eth0 dotnet /opt/player-d/PlayerD.Zone.dll doctor
+PLAYERD_DANTE_NIC=eth0 dotnet /opt/player-d/app/PlayerD.Zone.dll doctor
 ```
 
-Then open the web page and the Dante controller.
+With the ISO or the `.deb`, run `sudo player-d-zone doctor` instead.
+Then open the web page and Dante Controller.
 
 ## Update
 
@@ -282,7 +231,8 @@ git pull
 sudo sh install/install-zone.sh
 ```
 
-The installer keeps the state folder and `/etc/player-d/zone.env`.
+The installer keeps the state folder but writes `/etc/player-d/zone.env`
+again, so pass your settings again, including `PLAYERD_DANTE_NIC`.
 
 ## Data and secrets
 
@@ -292,15 +242,15 @@ The installer keeps the state folder and `/etc/player-d/zone.env`.
   that already has `/config` keeps using it. Back up that folder.
 - No secret is needed to start. The app generates the admin password on
   the first start.
-- A license key is entered in Settings, not in this file.
+- Licensing is not built yet.
 
 ## Limits
 
-- One VM or LXC container per site. Rooms, floors, buildings and zones
-  are unlimited in the web page; the network and the Dante devices set
-  the real limit.
-- Live Dante, Spotify and AirPlay playback need hardware and accounts.
-  These checks were not run. Local Spotify and AirPlay receivers feed
-  the primary zone only; per-zone receivers are not built yet.
-- The LXC capability and macvlan settings are a starting point. Adjust
-  them to your network.
+- One machine per site. Rooms, floors, buildings and zones are added in
+  the web page; the network and the Dante devices set the real limit.
+- Every zone has its own Spotify device, named after the zone. AirPlay
+  is for the primary zone only and is off by default, because it needs
+  the same ports (UDP 319 and 320) as the Dante clock.
+- Player-d does not set Dante subscriptions. Use Dante Controller.
+- Not yet tested on Dante hardware.
+- The LXC settings are a starting point. Adjust them to your network.

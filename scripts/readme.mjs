@@ -44,14 +44,14 @@ const block = `${START}
 | --- | --- |
 | ![Places](docs/images/gui-places-1440.png) | ![Mixer](docs/images/gui-mixer.png) |
 
-| Setup: Dante manager | Settings |
+| Speakers | Settings |
 | --- | --- |
-| ![Setup: Dante manager](docs/images/gui-dante-1440.png) | ![Settings: Dante NIC](docs/images/gui-settings-1440.png) |
+| ![Speakers](docs/images/gui-dante-1440.png) | ![Settings: Dante NIC](docs/images/gui-settings-1440.png) |
 
-[Showroom zone on a desktop browser](docs/images/gui-zone-1440.png),
+[A zone on a desktop browser](docs/images/gui-zone-1440.png),
 [the zones page on a phone](docs/images/gui-390.png) and
 [a zone on a phone](docs/images/gui-zone-390.png) (390 px).
-All screenshots are the real WebGUI with the test build's mock data.
+All screenshots are the real WebGUI with the demo data.
 
 | Version flag | Value |
 | ------------ | ----- |
