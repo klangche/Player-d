@@ -31,11 +31,10 @@ so your user gets `sudo`. (If you set one, use `su -` and leave out
 sudo player-d-zone setup              # zone name, Dante name, network card, channels
                                       # (after speakers are mapped, only the card changes)
 sudo systemctl restart player-d-zone
-sudo journalctl -u player-d-zone | grep -i password
 ```
 
-Open `http://<machine address>:8080` and sign in with that password. You
-set your own at the first sign-in.
+Open `http://<machine address>:8080` and create the super admin: username,
+password and three recovery questions. Download the recovery key it shows.
 
 ## Install the package (.deb)
 
@@ -85,16 +84,15 @@ sudo PLAYERD_COMPONENTS=app PLAYERD_NO_SYSTEMD=1 sh install/install-zone.sh
 sudo /usr/local/bin/player-d-zone-start
 ```
 
-Open `http://<host>:8080`. The first start prints the admin password in
-the log (`journalctl -u player-d-zone`, or the terminal when you start
-it by hand). Sign in with it and set your own password.
+Open `http://<host>:8080` and create the super admin (see
+[Accounts](#accounts)).
 
 Check the API. Health needs no login; other calls need a session:
 
 ```sh
 curl -s http://127.0.0.1:8080/api/health
 curl -s -c /tmp/pd.jar -H 'Content-Type: application/json' \
-     -d '{"password":"<your password>"}' \
+     -d '{"username":"<name>","password":"<your password>"}' \
      http://127.0.0.1:8080/api/auth/login
 curl -s -b /tmp/pd.jar http://127.0.0.1:8080/api/airplay
 ```
@@ -234,14 +232,40 @@ sudo sh install/install-zone.sh
 The installer keeps the state folder but writes `/etc/player-d/zone.env`
 again, so pass your settings again, including `PLAYERD_DANTE_NIC`.
 
+## Accounts
+
+The first visit to the web page creates the super admin. Do it right after
+the install: until then, anyone on the network can. To require a code, set
+`PLAYERD_ADMIN_PASSWORD=<code>` in `/etc/player-d/zone.env` before the
+first visit; the setup page then asks for it.
+
+| Role        | May                                                        |
+| ----------- | ---------------------------------------------------------- |
+| User        | zone volume, mute and source                               |
+| User+       | also the mixer and linked zones                            |
+| Admin       | also places, speakers, zone and network, users and User+   |
+| Super admin | also admins and super admins                               |
+
+Admins create users in Settings, with a temporary password the user
+replaces at the first sign-in. A user group gives its members a role.
+
+Forgotten password: use "Forgot password or username" on the sign-in page,
+with the recovery key (it also tells the username) or the three questions.
+When every super admin is locked out, set `PLAYERD_RESET_PASSWORD=true` in
+`/etc/player-d/zone.env`, restart `player-d-zone`, and create a new super
+admin on the web page. Other users stay. Remove the line afterwards.
+
+An upgraded install keeps its admin password: sign in as `admin` and add
+the recovery questions.
+
 ## Data and secrets
 
 - Zone settings and state live in `/var/lib/player-d` (`zone.json`,
   `dante.json`, `groups.json`, `mixer.json`, `levels.json`, `places.json`,
-  `auth.json`, and room maps and floor plans in `maps/`). An older install
+  `auth.accounts.json`, and room maps and floor plans in `maps/`). An older install
   that already has `/config` keeps using it. Back up that folder.
-- No secret is needed to start. The app generates the admin password on
-  the first start.
+- No secret is needed to start. The first visitor of the web page creates
+  the super admin, so do that right after the install.
 - Licensing is not built yet.
 
 ## Limits

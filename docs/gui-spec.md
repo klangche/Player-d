@@ -245,7 +245,7 @@ Cards, each saved on its own:
 
 | Card     | Content                                                        |
 | -------- | -------------------------------------------------------------- |
-| Account  | change password, sign out of all sessions                      |
+| Account  | change password and recovery, sign out; admins: users, groups  |
 | Network  | editable: Dante NIC, picked from the host network interfaces; a hint says to add a second network card in Proxmox when only one is found. Restart the zone service to apply. Read-only: host name, web port, sample rate (set in `/etc/player-d/zone.env`, see `docs/install.md`); editable: latency |
 | Services | Spotify, AirPlay, Tidal: enabled, status, restart; Spotify bitrate |
 | Defaults | default levels for new zones and speakers, power-on mute       |
@@ -254,16 +254,18 @@ Cards, each saved on its own:
 
 ## 7. Login and first run
 
-- First start: The zone app generates a random password and prints it once in
-  the log (`journalctl -u player-d-zone`). Only the hash is stored.
-- The login page has a single password field. There is one admin
-  account in v0.2.
-- After the first login, the user must set a new password (minimum 10
-  characters) before anything else loads.
-- The session lasts 30 days on the device, and can be revoked in
-  Settings.
-- Reset: set `PLAYERD_RESET_PASSWORD=true` in `/etc/player-d/zone.env` and
-  restart `player-d-zone`; a new password is printed in the log.
+- First visit: the page guides the user to create the super admin (username,
+  password of at least 10 characters, three questions and answers) and to
+  download a recovery key. Only hashes are stored.
+- Sign-in takes a username and a password. Five wrong tries lock that name
+  for 5 minutes from that address.
+- Admins add users and user groups. Roles: super admin, admin, user+ and
+  user (`docs/install.md`, Accounts). The server checks every call.
+- A new user picks an own password and recovery data before anything loads.
+- Forgotten password: the recovery key, or the three questions.
+- The session lasts 30 days on the device, and can be revoked in Settings.
+- Reset: `PLAYERD_RESET_PASSWORD=true` in `/etc/player-d/zone.env` and a
+  restart removes the super admins and opens the first-visit page again.
 
 ## 8. State and API boundary
 

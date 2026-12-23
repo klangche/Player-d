@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { fetchAuthStatus, signOut } from "./api";
+import { fetchAuthStatus, signOut, type AuthStatus, type Role } from "./api";
+import { RoleContext, useCan } from "./role";
 import { StoreProvider, useStore } from "./store";
 import { Link, NavIcon, usePath } from "./ui";
 import { Zones } from "./screens/Zones";
@@ -8,8 +9,7 @@ import { Places } from "./screens/Places";
 import { ZoneView } from "./screens/ZoneView";
 import { Patch } from "./screens/Patch";
 import { Settings } from "./screens/Settings";
-import { Login } from "./screens/Login";
-import { ChangePassword } from "./screens/ChangePassword";
+import { Login, Setup } from "./screens/Account";
 
 const SESSION_KEY = "pd-test-login";
 
@@ -17,9 +17,11 @@ type Auth =
   | { mode: "checking" }
   /** The zone app does not answer: demo data, for the README screenshots. */
   | { mode: "test"; signedIn: boolean }
-  | { mode: "live"; signedIn: boolean; mustChange: boolean };
+  | { mode: "live"; status: AuthStatus };
 
 function Screen({ path }: { path: string }) {
+  const admin = useCan("admin");
+  const userPlus = useCan("userplus");
   if (path.startsWith("/z/")) {
     return <ZoneView slug={path.slice(3)} />;
   }
@@ -27,13 +29,13 @@ function Screen({ path }: { path: string }) {
   if (path.startsWith("/g/")) {
     return <ZoneView slug={path.slice(3)} />;
   }
-  if (path === "/mixer") {
+  if (path === "/mixer" && userPlus) {
     return <Mixer />;
   }
-  if (path === "/setup/dante") {
+  if (path === "/setup/dante" && admin) {
     return <Patch />;
   }
-  if (path === "/places") {
+  if (path === "/places" && admin) {
     return <Places />;
   }
   if (path === "/settings") {
@@ -51,6 +53,8 @@ function isTab(path: string, to: string): boolean {
 
 function Shell({ path }: { path: string }) {
   const store = useStore();
+  const admin = useCan("admin");
+  const userPlus = useCan("userplus");
   // A zone address is the guest view: no way into setup or settings.
   const zoneMode = path.startsWith("/z/") || path.startsWith("/g/");
   const problem = [store.placesError, store.levelsError, store.danteError, store.groupsError].find(Boolean);
@@ -64,18 +68,24 @@ function Shell({ path }: { path: string }) {
           <NavIcon name="zones" />
           Zones
         </Link>
-        <Link to="/mixer" className={isTab(path, "/mixer") ? "active" : ""}>
-          <NavIcon name="mixer" />
-          Mixer
-        </Link>
-        <Link to="/places" className={isTab(path, "/places") ? "active" : ""}>
-          <NavIcon name="places" />
-          Places
-        </Link>
-        <Link to="/setup/dante" className={isTab(path, "/setup") ? "active" : ""}>
-          <NavIcon name="setup" />
-          Speakers
-        </Link>
+        {userPlus ? (
+          <Link to="/mixer" className={isTab(path, "/mixer") ? "active" : ""}>
+            <NavIcon name="mixer" />
+            Mixer
+          </Link>
+        ) : null}
+        {admin ? (
+          <>
+            <Link to="/places" className={isTab(path, "/places") ? "active" : ""}>
+              <NavIcon name="places" />
+              Places
+            </Link>
+            <Link to="/setup/dante" className={isTab(path, "/setup") ? "active" : ""}>
+              <NavIcon name="setup" />
+              Speakers
+            </Link>
+          </>
+        ) : null}
         <Link to="/settings" className={isTab(path, "/settings") ? "active" : ""}>
           <NavIcon name="settings" />
           Settings
@@ -104,36 +114,25 @@ export function App() {
   const [auth, setAuth] = useState<Auth>({ mode: "checking" });
 
   // Ask the zone app for the session. No answer: the test build.
+  async function check() {
+    try {
+      setAuth({ mode: "live", status: await fetchAuthStatus() });
+    } catch {
+      setAuth({ mode: "test", signedIn: sessionStorage.getItem(SESSION_KEY) === "1" });
+    }
+  }
+
   useEffect(() => {
-    let alive = true;
-    fetchAuthStatus().then(
-      (status) => {
-        if (alive) setAuth({ mode: "live", signedIn: status.signedIn, mustChange: status.mustChange });
-      },
-      () => {
-        if (alive) setAuth({ mode: "test", signedIn: sessionStorage.getItem(SESSION_KEY) === "1" });
-      },
-    );
-    return () => {
-      alive = false;
-    };
+    void check();
   }, []);
 
-  function signedIn(mustChange: boolean) {
+  function signedIn() {
     if (auth.mode === "test") {
       sessionStorage.setItem(SESSION_KEY, "1");
       setAuth({ mode: "test", signedIn: true });
       return;
     }
-    if (auth.mode === "live") {
-      setAuth({ mode: "live", signedIn: true, mustChange });
-    }
-  }
-
-  function passwordChanged() {
-    if (auth.mode === "live") {
-      setAuth({ mode: "live", signedIn: true, mustChange: false });
-    }
+    void check();
   }
 
   async function signOutHere() {
@@ -144,24 +143,39 @@ export function App() {
     }
   }
 
-  const isSignedIn =
-    auth.mode === "live" ? auth.signedIn : auth.mode === "test" ? auth.signedIn : false;
-
-  return (
-    <>
-      {auth.mode === "checking" ? (
+  function screen() {
+    if (auth.mode === "checking") {
+      return (
         <main className="login">
           <p className="hint">Loading...</p>
         </main>
-      ) : !isSignedIn ? (
-        <Login live={auth.mode === "live"} onSignedIn={signedIn} />
-      ) : auth.mode === "live" && auth.mustChange ? (
-        <ChangePassword forced onDone={passwordChanged} onSignOut={signOutHere} />
-      ) : (
-        <StoreProvider demo={auth.mode === "test"}>
+      );
+    }
+    if (auth.mode === "test") {
+      return auth.signedIn ? app("superadmin", true) : <Login live={false} onSignedIn={signedIn} />;
+    }
+    const status = auth.status;
+    if (status.setupNeeded) {
+      return <Setup status={status} onDone={signedIn} />;
+    }
+    if (!status.signedIn) {
+      return <Login live onSignedIn={signedIn} />;
+    }
+    if (status.mustChange || status.needsRecovery) {
+      return <Setup status={status} onDone={signedIn} onSignOut={signOutHere} />;
+    }
+    return app(status.role, false);
+  }
+
+  function app(role: Role, demo: boolean) {
+    return (
+      <RoleContext.Provider value={role}>
+        <StoreProvider demo={demo}>
           <Shell path={path} />
         </StoreProvider>
-      )}
-    </>
-  );
+      </RoleContext.Provider>
+    );
+  }
+
+  return screen();
 }
