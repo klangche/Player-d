@@ -10,6 +10,9 @@ namespace PlayerD.Zone;
 public sealed class SpotifyAudio : IDisposable
 {
     private const int SpotifyRate = 44100;
+    // A quarter second. librespot's pipe has no clock of its own: it runs
+    // as fast as the pipe is read, so playback has to set the pace.
+    private const int MaxBufferedFrames = SpotifyRate / 4;
 
     private readonly string _fifoPath;
     private readonly int _zoneRate;
@@ -31,6 +34,11 @@ public sealed class SpotifyAudio : IDisposable
     }
 
     public bool Running => _process is { HasExited: false };
+
+    public int BufferedFrames
+    {
+        get { lock (_gate) { return _samples.Count / 2 - (int)_position; } }
+    }
 
     public void Start()
     {
@@ -66,7 +74,8 @@ public sealed class SpotifyAudio : IDisposable
     /// <summary>Mixes resampled Spotify audio into the left/right bus.</summary>
     public void MixInto(float[] left, float[] right, int frames, double gain)
     {
-        if (gain == 0 || frames <= 0) return;
+        // A muted source still consumes, so librespot keeps real time.
+        if (frames <= 0) return;
         lock (_gate)
         {
             int inputFrames = _samples.Count / 2;
@@ -106,6 +115,11 @@ public sealed class SpotifyAudio : IDisposable
                 var buf = new byte[8192];
                 while (!_stopped)
                 {
+                    if (BufferedFrames >= MaxBufferedFrames)
+                    {
+                        Thread.Sleep(5);
+                        continue;
+                    }
                     int n = fs.Read(buf, 0, buf.Length);
                     if (n <= 0)
                     {
