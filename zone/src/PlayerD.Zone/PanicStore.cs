@@ -8,6 +8,7 @@ namespace PlayerD.Zone;
 public sealed class PanicStore
 {
     private readonly string _path;
+    private readonly object _gate = new();
     private volatile bool _active;
 
     public PanicStore(string path)
@@ -20,21 +21,29 @@ public sealed class PanicStore
 
     public void Set(bool active)
     {
-        if (active)
+        // A press and a resume at the same moment must not cross.
+        lock (_gate)
         {
-            // Silence first: saving may fail, stopping must not.
-            _active = true;
-            var folder = Path.GetDirectoryName(_path);
-            if (!string.IsNullOrEmpty(folder))
+            if (active)
             {
-                Directory.CreateDirectory(folder);
+                // Silence first: saving may fail, stopping must not.
+                _active = true;
+                var folder = Path.GetDirectoryName(_path);
+                if (!string.IsNullOrEmpty(folder))
+                {
+                    Directory.CreateDirectory(folder);
+                }
+                File.WriteAllText(_path, "");
             }
-            File.WriteAllText(_path, "");
-        }
-        else
-        {
-            File.Delete(_path);
-            _active = false;
+            else
+            {
+                // Nothing saved (the folder was not writable): nothing to delete.
+                if (File.Exists(_path))
+                {
+                    File.Delete(_path);
+                }
+                _active = false;
+            }
         }
     }
 }
