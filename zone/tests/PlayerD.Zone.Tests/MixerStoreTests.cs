@@ -17,7 +17,7 @@ public class MixerStoreTests
             var store = new MixerStore(path);
 
             Assert.Equal(-12, store.Current.Master);
-            Assert.Equal(-12, store.Current.Source("dante").Level);
+            Assert.Equal(0, store.Current.Source("dante").Level);
             Assert.Equal(0, store.Current.Speaker("sp-1").Level);
         }
         finally

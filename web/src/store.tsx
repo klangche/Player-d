@@ -50,7 +50,7 @@ import {
 } from "./mock";
 import { clampDb } from "./volume";
 import { missingPlaceFields, seedPlaces } from "./places";
-import { applyPlaces, applyReceivers, groupLevel, shiftGroup } from "./live";
+import { applyPlaces, applyReceivers, groupLevel, mergeLevels, shiftGroup, type GroupBase } from "./live";
 
 export type AnyZone = Zone | ZoneGroup;
 
@@ -273,8 +273,12 @@ export function StoreProvider({ demo, children }: { demo: boolean; children: Rea
   const [devices, setDevices] = useState<Device[]>(demo ? seedDevices : []);
   const [patch, setPatch] = useState<PatchRow[]>(demo ? seedPatch : []);
   const [ready, setReady] = useState(demo);
-  /** A level change is on its way: do not overwrite it with an older read. */
-  const levelsPending = useRef(0);
+  // A level change is on its way: do not overwrite it with an older read.
+  const levelsChanges = useRef(0);
+  const levelsSaving = useRef(0);
+  const dirtyZones = useRef(new Set<string>());
+  const saveChain = useRef(Promise.resolve());
+  const groupBase = useRef<GroupBase | null>(null);
   const [danteLive, setDanteLive] = useState<boolean | null>(null);
   const [danteError, setDanteError] = useState<string | null>(null);
   const [groupsLive, setGroupsLive] = useState<boolean | null>(null);
@@ -317,18 +321,35 @@ export function StoreProvider({ demo, children }: { demo: boolean; children: Rea
     }, 300);
   }
 
-  /** Saves the zone levels in the zone app. Slider moves are batched. */
+  /**
+   * Saves the changed zones. Slider moves are batched, and the other
+   * zones are read first so a change from another phone is kept.
+   */
   function queueSaveLevels(nextZones: Zone[]) {
+    zonesRef.current.forEach((zone) => {
+      if (nextZones.find((item) => item.slug === zone.slug) !== zone) dirtyZones.current.add(zone.slug);
+    });
+    zonesRef.current = nextZones;
     if (levelsLive !== true) return;
+    levelsChanges.current += 1;
     if (levelsTimer.current) clearTimeout(levelsTimer.current);
-    const change = ++levelsPending.current;
+    else levelsSaving.current += 1;
     levelsTimer.current = setTimeout(() => {
-      void saveLevels(levelsPayload(nextZones))
-        .then(() => setLevelsError(null))
-        .catch((error) => setLevelsError(messageOf(error)))
-        .finally(() => {
-          if (levelsPending.current === change) levelsPending.current = 0;
-        });
+      levelsTimer.current = null;
+      saveChain.current = saveChain.current.then(async () => {
+        const slugs = [...dirtyZones.current];
+        dirtyZones.current.clear();
+        try {
+          const server = await fetchLevels();
+          await saveLevels(mergeLevels(server, levelsPayload(zonesRef.current), slugs));
+          setLevelsError(null);
+        } catch (error) {
+          slugs.forEach((slug) => dirtyZones.current.add(slug));
+          setLevelsError(messageOf(error));
+        } finally {
+          levelsSaving.current -= 1;
+        }
+      });
     }, 300);
   }
 
@@ -397,7 +418,9 @@ export function StoreProvider({ demo, children }: { demo: boolean; children: Rea
     void (async () => {
       // The places give the zone list; levels, groups and Dante map onto it.
       await loadPlaces();
-      await Promise.all([loadDante(), loadGroups(), loadLevels()]);
+      // Dante first: it creates the speakers the saved levels belong to.
+      await loadDante();
+      await Promise.all([loadGroups(), loadLevels()]);
       setReady(true);
     })();
     // Run once on load; the loaders read the current zones through zonesRef.
@@ -410,11 +433,16 @@ export function StoreProvider({ demo, children }: { demo: boolean; children: Rea
     let alive = true;
     const refresh = async () => {
       if (document.visibilityState !== "visible") return;
+      const seen = levelsChanges.current;
       try {
         const [spotify, airplay, levels] = await Promise.all([fetchSpotify(), fetchAirPlay(), fetchLevels()]);
         if (!alive) return;
         setZones((current) =>
-          applyReceivers(levelsPending.current === 0 ? applyLevels(current, levels) : current, spotify, airplay),
+          applyReceivers(
+            seen === levelsChanges.current && levelsSaving.current === 0 ? applyLevels(current, levels) : current,
+            spotify,
+            airplay,
+          ),
         );
       } catch {
         // The next tick tries again; saves report their own errors.
@@ -499,7 +527,8 @@ export function StoreProvider({ demo, children }: { demo: boolean; children: Rea
       setZone: updateZone,
       setGroupLevel: (slug, level) => {
         if (clampDb(level) === groupLevel(members(slug))) return;
-        const next = shiftGroup(zones, members(slug), level);
+        const { zones: next, base } = shiftGroup(zones, members(slug), level, groupBase.current);
+        groupBase.current = base;
         setZones(next);
         queueSaveLevels(next);
       },

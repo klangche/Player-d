@@ -99,7 +99,7 @@ function ZoneDetail({ zone }: { zone: Zone }) {
             ))}
           </ul>
           <p className="hint">
-            Dante inputs are routed in the <Link to="/mixer">Mixer</Link>.
+            Dante inputs are routed in the Mixer.
           </p>
         </div>
 
@@ -107,7 +107,7 @@ function ZoneDetail({ zone }: { zone: Zone }) {
           <h2 className="section-title">Speakers</h2>
           {zone.speakers.length === 0 ? (
             <p className="hint">
-              No speakers mapped. <Link to="/setup/dante">Map a Dante speaker</Link> to this zone.
+              No speakers mapped. Map a Dante speaker to this zone on the Speakers page.
             </p>
           ) : (
             <ul className="list">
@@ -140,7 +140,7 @@ function ZoneDetail({ zone }: { zone: Zone }) {
           <RenameRow current={zone.name} label="New zone name" onRename={(name) => store.renameZone(zone.slug, name)} />
           <p className="hint">
             {place && placeComplete(place) ? `${place.building} · ${place.floor} · ${place.room}. ` : "No location set. "}
-            <Link to="/places">Edit in Places</Link>
+            The location is set on the Places page.
           </p>
         </div>
       </div>

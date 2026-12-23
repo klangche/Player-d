@@ -248,8 +248,8 @@ public sealed class MixerEngine : IDisposable
                 }
 
                 // The matrix is the only Dante input path: no route means
-                // no Dante input reaches that output. A route is capped by
-                // the master level and mute of the zone that owns its output.
+                // no Dante input reaches that output. A route adds to
+                // the volume and mute of the zone that owns its output.
                 if (capture != IntPtr.Zero)
                 {
                     foreach (var route in routes)

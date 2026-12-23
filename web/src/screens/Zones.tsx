@@ -8,7 +8,7 @@ export function Zones() {
   const [linking, setLinking] = useState(false);
   const [linkName, setLinkName] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
-  const groups = store.groups.filter((group) => store.zonesIn(group.slug).length > 1);
+  const groups = store.groups.filter((group) => store.zonesIn(group.slug).length > (group.slug === "all-zones" ? 1 : 0));
 
   function togglePick(slug: string) {
     setPicked((current) => (current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug]));

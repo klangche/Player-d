@@ -51,10 +51,13 @@ function isTab(path: string, to: string): boolean {
 
 function Shell({ path }: { path: string }) {
   const store = useStore();
+  // A zone address is the guest view: no way into setup or settings.
+  const zoneMode = path.startsWith("/z/") || path.startsWith("/g/");
   const problem = [store.placesError, store.levelsError, store.danteError, store.groupsError].find(Boolean);
 
   return (
-    <div className="app">
+    <div className={`app ${zoneMode ? "zone-mode" : ""}`.trim()}>
+      {zoneMode ? null : (
       <nav className="rail" aria-label="Main">
         <span className="brand">Player-d</span>
         <Link to="/" className={isTab(path, "/") ? "active" : ""}>
@@ -78,6 +81,7 @@ function Shell({ path }: { path: string }) {
           Settings
         </Link>
       </nav>
+      )}
       <main className="content">
         {store.demo ? (
           <p className="banner">Demo data. The zone app is not reachable, so nothing here is saved or played.</p>

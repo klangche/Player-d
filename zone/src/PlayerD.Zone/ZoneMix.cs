@@ -5,7 +5,7 @@ namespace PlayerD.Zone;
 /// the source and speaker levels. The WebGUI levels (levels.json) are
 /// the source for every zone; the primary zone falls back to the mixer
 /// state (mixer.json) when levels.json has no entry for it. Other zones
-/// default to -12 dB master, the default source levels and 0 dB speakers.
+/// default to -12 dB zone volume and 0 dB source and speaker trims.
 /// </summary>
 public sealed record ZoneMix(
     string Slug,
@@ -17,7 +17,7 @@ public sealed record ZoneMix(
     IReadOnlyDictionary<string, MixerLevel> Speakers)
 {
     public MixerLevel Source(string kind) =>
-        Sources.TryGetValue(kind, out var level) ? level : new MixerLevel { Level = -18 };
+        Sources.TryGetValue(kind, out var level) ? level : new MixerLevel { Level = 0 };
 
     /// <summary>The web keys speakers as sp-&lt;patch id&gt;; accept both forms.</summary>
     public MixerLevel Speaker(string id)

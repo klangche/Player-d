@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyPlaces, applyReceivers, groupLevel, groupMuted, newZone, shiftGroup, txLabel, zoneStatus } from "./live";
+import { applyPlaces, applyReceivers, groupLevel, groupMuted, mergeLevels, newZone, shiftGroup, txLabel, zoneStatus } from "./live";
 
 const zones = () => [
   { ...newZone("bar", "Bar"), master: -6 },
@@ -32,10 +32,23 @@ describe("live zones", () => {
 
   it("moves linked zones by the same step and keeps their balance", () => {
     const all = zones();
-    const members = all.slice(0, 2);
-    expect(groupLevel(members)).toBe(-6);
-    const next = shiftGroup(all, members, -16);
-    expect(next.map((zone) => zone.master)).toEqual([-16, -30, -12]);
+    expect(groupLevel(all.slice(0, 2))).toBe(-6);
+    const down = shiftGroup(all, all.slice(0, 2), -60, null);
+    expect(down.zones.map((zone) => zone.master)).toEqual([-60, -60, -12]);
+    const back = shiftGroup(down.zones, down.zones.slice(0, 2), -6, down.base);
+    expect(back.zones.map((zone) => zone.master)).toEqual([-6, -20, -12]);
+  });
+
+  it("saves only the changed zones and keeps the others", () => {
+    const zone = (master: number, speakers = {}) => ({ master, muted: false, active: "dante", sources: {}, speakers });
+    const merged = mergeLevels(
+      { zones: { bar: zone(-6, { a: { level: -3, muted: false } }), patio: zone(-30) } },
+      { zones: { bar: zone(-10), patio: zone(-12) } },
+      ["bar"],
+    );
+    expect(merged.zones?.bar.master).toBe(-10);
+    expect(merged.zones?.bar.speakers).toHaveProperty("a");
+    expect(merged.zones?.patio.master).toBe(-30);
   });
 
   it("is muted only when every member is muted", () => {

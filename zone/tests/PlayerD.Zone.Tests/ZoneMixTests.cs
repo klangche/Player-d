@@ -63,8 +63,8 @@ public class ZoneMixTests
 
         Assert.Equal(-12, mix.Master);
         Assert.False(mix.Muted);
-        Assert.Equal(-18, mix.Source("spotify").Level);
+        Assert.Equal(0, mix.Source("spotify").Level);
         Assert.Equal(0, mix.Speaker("p1").Level);
-        Assert.Equal(-12, mix.Source("dante").Level);
+        Assert.Equal(0, mix.Source("dante").Level);
     }
 }

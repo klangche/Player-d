@@ -145,8 +145,8 @@ its slug and asks first.
 - **Transport**: prev/play/next. Shown only when the active source
   supports it (Spotify and AirPlay remote control); otherwise hidden,
   never disabled without a reason.
-- **Master**: the zone max in dB (section 4 levels), plus mute. The max
-  limits every source and speaker in the zone. The zone card, the zone
+- **Master**: the zone volume in dB (section 4 levels), plus mute. Source
+  and speaker levels are trims on top of it. The zone card, the zone
   view and the "All zones" view show the same value.
 - **Source chips**: show which sources are live. Spotify, AirPlay and
   Tidal become active when an app plays to the zone; Dante inputs and
@@ -164,7 +164,7 @@ its slug and asks first.
   zone.
 - Levels: whole dB from 0 dB (full) down to -60 dB; -60 dB is shown as
   -∞ and is silence. The GUI shows dB only, never a percentage. The
-  zone max caps source and speaker levels. Sliders send updates
+  applied gain is zone volume plus source trim plus speaker trim. Sliders send updates
   debounced at about 80 ms; the server echo wins.
 
 ## 5. Setup: Dante controller

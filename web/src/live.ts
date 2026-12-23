@@ -1,7 +1,7 @@
 // Pure rules for the live app: everything here is what the zone app
 // reports, with no demo data.
 
-import type { PlaceZone, SpotifyZone } from "./api";
+import type { LevelsState, PlaceZone, SpotifyZone } from "./api";
 import type { SourceKind, Zone } from "./mock";
 import { clampDb } from "./volume";
 
@@ -67,13 +67,47 @@ export function groupMuted(members: Zone[]): boolean {
   return members.length > 0 && members.every((zone) => zone.muted);
 }
 
-/** Moves every member by the same step, so their balance stays. */
-export function shiftGroup(zones: Zone[], members: Zone[], level: number): Zone[] {
-  const delta = clampDb(level) - groupLevel(members);
-  const slugs = new Set(members.map((zone) => zone.slug));
-  return zones.map((zone) =>
-    slugs.has(zone.slug) ? { ...zone, master: clampDb(zone.master + delta), muted: false } : zone,
-  );
+/** The member levels a group drag started from, and what it set last. */
+export interface GroupBase {
+  from: Record<string, number>;
+  set: Record<string, number>;
+}
+
+/**
+ * Moves every member by the same step from where the drag started, so
+ * the balance comes back after hitting an end. Mutes are not touched. A
+ * member changed on its own starts a new base.
+ */
+export function shiftGroup(
+  zones: Zone[],
+  members: Zone[],
+  level: number,
+  last: GroupBase | null,
+): { zones: Zone[]; base: GroupBase } {
+  const same =
+    last !== null &&
+    Object.keys(last.set).length === members.length &&
+    members.every((zone) => last.set[zone.slug] === zone.master);
+  const from = same ? last.from : Object.fromEntries(members.map((zone) => [zone.slug, zone.master]));
+  const delta = clampDb(level) - Math.max(...Object.values(from));
+  const set = Object.fromEntries(members.map((zone) => [zone.slug, clampDb(from[zone.slug] + delta)]));
+  return {
+    zones: zones.map((zone) => (zone.slug in set ? { ...zone, master: set[zone.slug] } : zone)),
+    base: { from, set },
+  };
+}
+
+/** The saved levels with only the changed zones replaced. */
+export function mergeLevels(server: LevelsState, local: LevelsState, changed: string[]): LevelsState {
+  const zones = { ...server.zones };
+  for (const slug of changed) {
+    const next = local.zones?.[slug];
+    if (next) {
+      // Keep trims of speakers this page does not know about.
+      zones[slug] = { ...next, speakers: { ...zones[slug]?.speakers, ...next.speakers } };
+    }
+  }
+  return { zones };
 }
 
 /** One line under a zone name. */
