@@ -24,3 +24,4 @@ jobs:
           npm ci
           npm test --silent
           npm run build --silent
+      - run: sh scripts/test-setup.sh
