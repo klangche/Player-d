@@ -16,8 +16,26 @@ description: |
   Player-d zone: one Dante zone with a mixer, a WebGUI, Spotify Connect
   and AirPlay. Runs on a Debian or Ubuntu VM, LXC container or
   bare-metal host.
+# Debian 12 library names: the native files are built on Debian 12.
 depends:
   - aspnetcore-runtime-8.0
+  - avahi-daemon
+  - curl
+  - iproute2
+  - libasound2
+  - libavahi-client3
+  - libavcodec59
+  - libavformat59
+  - libavutil57
+  - libconfig9
+  - libgcrypt20
+  - libplist3
+  - libpopt0
+  - libsodium23
+  - libsoxr0
+  - libssl3
+  - libswresample4
+  - libuuid1
 scripts:
   postinstall: packaging/postinstall.sh
 contents:

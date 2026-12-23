@@ -79,4 +79,23 @@ public class DanteStoreTests : IDisposable
         Assert.Empty(store.Current.Devices);
         Assert.Empty(store.Current.Patch);
     }
+
+    [Fact]
+    public void A_speaker_keeps_its_output_channel_when_others_change()
+    {
+        var store = new DanteStore(_path);
+        store.AddDevice(new DanteDevice { Name = "DANTE-T5", RxChannels = 8 });
+        var id = store.Current.Devices[0].Id;
+        store.MapSpeaker(new DanteMap { DeviceId = id, Channel = 1, ZoneName = "kitchen", Label = "A", Layout = "stereo" });
+        store.MapSpeaker(new DanteMap { DeviceId = id, Channel = 3, ZoneName = "showroom", Label = "B" });
+        var first = store.Current.Patch[0];
+        var second = store.Current.Patch[1];
+
+        store.UnmapSpeaker(first.Id);
+        store.MapSpeaker(new DanteMap { DeviceId = id, Channel = 5, ZoneName = "showroom", Label = "C" });
+
+        Assert.Equal(2, second.Output);
+        Assert.Equal(2, store.Current.Patch.Single(row => row.Label == "B").Output);
+        Assert.Equal(0, store.Current.Patch.Single(row => row.Label == "C").Output);
+    }
 }

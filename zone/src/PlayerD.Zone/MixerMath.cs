@@ -30,17 +30,6 @@ public static class MixerMath
     public static double Gain(int master, int source, int speaker, bool muted) =>
         muted ? 0 : Linear(GainDb(master, source, speaker));
 
-    /// <summary>The linear gain of one source, capped at the zone max.</summary>
-    public static double SourceGain(int master, int source, bool muted) =>
-        muted ? 0 : Linear(Math.Min(ClampDb(master), ClampDb(source)));
-
-    /// <summary>
-    /// The linear gain of one speaker. The zone max (master) is a ceiling
-    /// on the speaker level.
-    /// </summary>
-    public static double SpeakerGain(int master, int speaker, bool muted) =>
-        muted ? 0 : Linear(Math.Min(ClampDb(master), ClampDb(speaker)));
-
     /// <summary>
     /// Adds one interleaved s32le source to the stereo bus. One channel
     /// feeds both sides; two or more channels use the first two.

@@ -37,6 +37,7 @@ PLAYERD_SPEAKERS="$speakers"
 PLAYERD_INPUTS="$inputs"
 PLAYERD_SAMPLE_RATE="48000"
 PLAYERD_DANTE_NIC="$nic"
+PLAYERD_AIRPLAY="${PLAYERD_AIRPLAY:-0}"
 EOF
     # A NIC saved in Settings > Network wins over this file. Drop it so
     # the answer above takes effect.

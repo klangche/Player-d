@@ -11,6 +11,7 @@ namespace PlayerD.Zone.Tests;
 public class ZoneAppFactory : WebApplicationFactory<Program>
 {
     public const string Password = "test-password-1";
+    public const string OwnPassword = "own-password-1";
 
     private readonly string _authFile =
         Path.Combine(Path.GetTempPath(), $"pd-auth-{Guid.NewGuid():N}.json");
@@ -33,13 +34,24 @@ public class ZoneAppFactory : WebApplicationFactory<Program>
     /// <summary>A client with an admin session, as after a sign-in.</summary>
     public HttpClient CreateSignedInClient()
     {
-        var login = CreateClient().PostAsJsonAsync("/api/auth/login", new { password = Password })
-            .GetAwaiter().GetResult();
+        // A second client of the same app signs in with the changed password.
+        var login = Login(Password);
+        var first = login.IsSuccessStatusCode;
+        if (!first) login = Login(OwnPassword);
         login.EnsureSuccessStatusCode();
         var cookie = login.Headers.GetValues("Set-Cookie").First().Split(';')[0];
 
         var client = CreateClient();
         client.DefaultRequestHeaders.Add("Cookie", cookie);
+        // Every other call needs the first-run password changed.
+        if (first)
+        {
+            client.PostAsJsonAsync("/api/auth/change", new { currentPassword = Password, newPassword = OwnPassword })
+                .GetAwaiter().GetResult().EnsureSuccessStatusCode();
+        }
         return client;
     }
+
+    private HttpResponseMessage Login(string password) =>
+        CreateClient().PostAsJsonAsync("/api/auth/login", new { password }).GetAwaiter().GetResult();
 }

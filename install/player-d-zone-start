@@ -24,6 +24,15 @@ if [ -r "$config_dir/dante-nic" ]; then
         dante_nic="$saved_nic"
     fi
 fi
+# A fresh machine names its interfaces enp1s0, ens18 and so on. When the
+# chosen one does not exist, use the one with the default route.
+if [ ! -e "/sys/class/net/$dante_nic" ] && command -v ip >/dev/null 2>&1; then
+    found="$(ip -4 route show default | awk '{ print $5; exit }')"
+    if [ -n "$found" ]; then
+        echo "player-d: no interface $dante_nic, using $found" >&2
+        dante_nic="$found"
+    fi
+fi
 export PLAYERD_DANTE_NIC="$dante_nic"
 
 mkdir -p /tmp "$config_dir"
@@ -48,14 +57,9 @@ export PLAYERD_GROUPS_FILE="${PLAYERD_GROUPS_FILE:-$config_dir/groups.json}"
 export PLAYERD_MIXER_FILE="${PLAYERD_MIXER_FILE:-$config_dir/mixer.json}"
 export PLAYERD_AUTH_FILE="${PLAYERD_AUTH_FILE:-$config_dir/auth.json}"
 
-for fifo in /tmp/spotify.fifo /tmp/airplay.fifo; do
-    if [ ! -p "$fifo" ]; then
-        mkfifo "$fifo" 2>/dev/null || true
-    fi
-done
-
-# nqptp is the AirPlay 2 timing helper. It is optional.
-if command -v nqptp >/dev/null 2>&1; then
+# nqptp is the AirPlay 2 timing helper. It needs UDP ports 319 and 320, the
+# same ports as the Dante clock (Statime), so it is off unless asked for.
+if [ "${PLAYERD_AIRPLAY:-0}" = "1" ] && command -v nqptp >/dev/null 2>&1; then
     nqptp &
 fi
 

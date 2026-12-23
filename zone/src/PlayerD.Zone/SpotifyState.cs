@@ -73,3 +73,11 @@ public sealed class SpotifyStore
     private static string FirstCover(string covers) =>
         covers.Split('|', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
 }
+
+/// <summary>One Spotify state per zone slug.</summary>
+public sealed class SpotifyZones
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SpotifyStore> _zones = new();
+
+    public SpotifyStore For(string slug) => _zones.GetOrAdd(slug, _ => new SpotifyStore());
+}

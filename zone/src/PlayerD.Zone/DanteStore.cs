@@ -14,8 +14,9 @@ public sealed class DanteStore
     public DanteStore(string path)
     {
         _path = path;
-        Current = Load(path) ?? new DanteState();
-        if (!File.Exists(path))
+        var loaded = Load(path) ?? new DanteState();
+        Current = loaded with { Patch = WithOutputs(loaded.Patch) };
+        if (!File.Exists(path) || loaded.Patch.Any(row => row.Output is null))
         {
             Save(Current);
         }
@@ -74,7 +75,11 @@ public sealed class DanteStore
         if (others.Any(p => p.Channel == map.Channel)) return $"Rx {map.Channel} is already mapped. One speaker per Rx channel.";
         if (added == 2 && others.Any(p => p.Channel == map.Channel + 1)) return $"Rx {map.Channel + 1} is already mapped; a stereo speaker needs two free channels.";
 
-        var nextPatch = Current.Patch.Where(p => p.Id != map.Id).Concat(new[] { map with { Layout = layout } }).ToList();
+        var output = existing is not null && layoutChannels(existing.Layout) == added
+            ? existing.Output
+            : FreeOutput(Current.Patch.Where(p => p.Id != map.Id), added);
+        if (output is null) return "No free speaker channels next to each other. Remove a speaker first.";
+        var nextPatch = Current.Patch.Where(p => p.Id != map.Id).Concat(new[] { map with { Layout = layout, Output = output } }).ToList();
         Update(Current with { Patch = nextPatch });
         return null;
     }
@@ -84,6 +89,34 @@ public sealed class DanteStore
         if (!Current.Patch.Any(p => p.Id == mapId)) return false;
         Update(Current with { Patch = Current.Patch.Where(p => p.Id != mapId).ToList() });
         return true;
+    }
+
+    private static int? FreeOutput(IEnumerable<DanteMap> rows, int width)
+    {
+        var used = new HashSet<int>();
+        foreach (var row in rows.Where(row => row.Output is not null))
+        {
+            for (var i = 0; i < layoutChannels(row.Layout); i++) used.Add(row.Output!.Value + i);
+        }
+        for (var start = 0; start + width <= 256; start++)
+        {
+            if (Enumerable.Range(start, width).All(channel => !used.Contains(channel))) return start;
+        }
+        return null;
+    }
+
+    /// <summary>Gives rows saved by an older version their output channel.</summary>
+    private static IReadOnlyList<DanteMap> WithOutputs(IReadOnlyList<DanteMap> patch)
+    {
+        var rows = patch.ToList();
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Output is null)
+            {
+                rows[i] = rows[i] with { Output = FreeOutput(rows, layoutChannels(rows[i].Layout)) };
+            }
+        }
+        return rows;
     }
 
     private static int layoutChannels(string layout) => layout == "stereo" ? 2 : 1;
@@ -146,4 +179,10 @@ public sealed record DanteMap
     public string ZoneName { get; init; } = "";
     public string Label { get; init; } = "";
     public string Layout { get; init; } = "mono-lr";
+    /// <summary>
+    /// First speaker output channel (zero-based) on the Player-d device. Set
+    /// once when the speaker is mapped, so Dante subscriptions stay put when
+    /// zones are added or moved.
+    /// </summary>
+    public int? Output { get; init; }
 }

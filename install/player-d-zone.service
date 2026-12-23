@@ -10,8 +10,8 @@ ExecStart=/usr/local/bin/player-d-zone-start
 Restart=on-failure
 RestartSec=5
 KillMode=control-group
-AmbientCapabilities=CAP_NET_ADMIN CAP_SYS_NICE
-CapabilityBoundingSet=CAP_NET_ADMIN CAP_SYS_NICE
+AmbientCapabilities=CAP_NET_ADMIN CAP_SYS_NICE CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_SYS_NICE CAP_NET_BIND_SERVICE
 LimitMEMLOCK=infinity
 
 [Install]

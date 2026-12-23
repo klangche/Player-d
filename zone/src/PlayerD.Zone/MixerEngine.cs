@@ -22,22 +22,20 @@ public sealed class MixerEngine : IDisposable
     private readonly LevelsStore _levels;
     private readonly Func<SiteLayout> _layout;
     private readonly ILogger _log;
-    private readonly SpotifyAudio? _spotify;
-    private readonly AirplayAudio? _airplay;
+    private readonly Receivers? _receivers;
     private readonly object _gate = new();
     private CancellationTokenSource? _cts;
     private Task? _task;
     private volatile bool _running;
     private string? _error;
 
-    public MixerEngine(MixerStore store, LevelsStore levels, Func<SiteLayout> layout, ILogger log, SpotifyAudio? spotify = null, AirplayAudio? airplay = null)
+    public MixerEngine(MixerStore store, LevelsStore levels, Func<SiteLayout> layout, ILogger log, Receivers? receivers = null)
     {
         _store = store;
         _levels = levels;
         _layout = layout;
         _log = log;
-        _spotify = spotify;
-        _airplay = airplay;
+        _receivers = receivers;
     }
 
     public bool Running => _running;
@@ -110,10 +108,11 @@ public sealed class MixerEngine : IDisposable
         try
         {
             var layout = _layout();
-            Environment.SetEnvironmentVariable("INFERNO_NAME", layout.DeviceName);
-            Environment.SetEnvironmentVariable("INFERNO_RX_CHANNELS", layout.RxChannels.ToString());
-            Environment.SetEnvironmentVariable("INFERNO_TX_CHANNELS", layout.TxChannels.ToString());
-            Environment.SetEnvironmentVariable("INFERNO_SAMPLE_RATE", layout.SampleRate.ToString());
+            _receivers?.Sync(layout.Zones);
+            NativeEnv.Set("INFERNO_NAME", layout.DeviceName);
+            NativeEnv.Set("INFERNO_RX_CHANNELS", layout.RxChannels.ToString());
+            NativeEnv.Set("INFERNO_TX_CHANNELS", layout.TxChannels.ToString());
+            NativeEnv.Set("INFERNO_SAMPLE_RATE", layout.SampleRate.ToString());
 
             if (layout.RxChannels > 0)
             {
@@ -198,65 +197,54 @@ public sealed class MixerEngine : IDisposable
                     Thread.Sleep((int)(1000.0 * PeriodFrames / layout.SampleRate));
                 }
 
-                Array.Clear(left);
-                Array.Clear(right);
                 Array.Clear(txBus);
                 var state = _store.Current;
                 var levels = _levels.Current;
                 var routes = state.Matrix ?? new List<MixerRoute>();
                 var mixes = new ZoneMix[layout.Zones.Count];
-                var primary = -1;
                 for (var z = 0; z < layout.Zones.Count; z++)
                 {
                     mixes[z] = ZoneMix.For(layout.Zones[z], levels, state);
-                    if (layout.Zones[z].Primary)
+                }
+
+                // Every zone reads its receivers every block, also without
+                // speakers, so they keep real time.
+                for (var z = 0; z < layout.Zones.Count; z++)
+                {
+                    var zone = layout.Zones[z];
+                    var mix = mixes[z];
+                    var spotify = _receivers?.Spotify(zone.Slug);
+                    var airplay = zone.Primary ? _receivers?.AirPlay : null;
+                    foreach (var (kind, receiver) in new[] { ("spotify", spotify), ("airplay", airplay) })
                     {
-                        primary = z;
+                        if (receiver is null)
+                        {
+                            continue;
+                        }
+                        Array.Clear(left);
+                        Array.Clear(right);
+                        receiver.MixInto(left, right, frames, 1);
+                        var source = mix.Source(kind);
+                        foreach (var speaker in zone.Speakers)
+                        {
+                            var level = mix.Speaker(speaker.Id);
+                            var gain = MixerMath.Gain(mix.Master, source.Level, level.Level, mix.Muted || source.Muted || level.Muted);
+                            MixerMath.AddStereoToOutput(
+                                txBus,
+                                frames,
+                                layout.TxChannels,
+                                speaker.StartChannel,
+                                speaker.Channels,
+                                left,
+                                right,
+                                gain);
+                        }
                     }
-                }
-
-                // Local receivers feed the primary zone only. Other zones get
-                // audio from the Dante matrix until they have their own receivers.
-                if (_spotify != null)
-                {
-                    var spotify = primary >= 0 ? mixes[primary].Source("spotify") : state.Source("spotify");
-                    var master = primary >= 0 ? mixes[primary].Master : state.Master;
-                    var muted = primary >= 0 ? mixes[primary].Muted : state.Muted;
-                    var spotifyGain = MixerMath.SourceGain(master, spotify.Level, muted || spotify.Muted);
-                    _spotify.MixInto(left, right, frames, spotifyGain);
-                }
-
-                if (_airplay != null)
-                {
-                    var airplay = primary >= 0 ? mixes[primary].Source("airplay") : state.Source("airplay");
-                    var master = primary >= 0 ? mixes[primary].Master : state.Master;
-                    var muted = primary >= 0 ? mixes[primary].Muted : state.Muted;
-                    var airplayGain = MixerMath.SourceGain(master, airplay.Level, muted || airplay.Muted);
-                    _airplay.MixInto(left, right, frames, airplayGain);
                 }
 
                 if (playback == IntPtr.Zero)
                 {
                     continue;
-                }
-
-                if (primary >= 0)
-                {
-                    var mix = mixes[primary];
-                    foreach (var speaker in layout.Zones[primary].Speakers)
-                    {
-                        var level = mix.Speaker(speaker.Id);
-                        var gain = MixerMath.SpeakerGain(mix.Master, level.Level, mix.Muted || level.Muted);
-                        MixerMath.AddStereoToOutput(
-                            txBus,
-                            frames,
-                            layout.TxChannels,
-                            speaker.StartChannel,
-                            speaker.Channels,
-                            left,
-                            right,
-                            gain);
-                    }
                 }
 
                 // The matrix is the only Dante input path: no route means

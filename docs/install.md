@@ -191,6 +191,7 @@ Set these as environment variables before you run the installer.
 | `PLAYERD_INPUTS`     | `2`          | Dante input channels (RX)                |
 | `PLAYERD_SAMPLE_RATE`| `48000`      | `48000` or `96000`                       |
 | `PLAYERD_DANTE_NIC`  | `eth0`       | Interface on the Dante network. A NIC saved in Settings > Network (`/var/lib/player-d/dante-nic`) wins. |
+| `PLAYERD_AIRPLAY`    | `0`          | `1` starts the AirPlay timing helper (nqptp). It uses the same ports (UDP 319, 320) as the Dante clock, so do not set it on a Dante machine. AirPlay does not work without it |
 | `PLAYERD_HTTP_PORT`  | `8080`       | Web page port                            |
 | `PLAYERD_PREFIX`     | `/opt/player-d` | App install folder                    |
 | `PLAYERD_CONFIG_DIR` | `/var/lib/player-d` | Zone settings and state (`/config` if it exists) |
