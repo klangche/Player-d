@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace PlayerD.Zone;
 
 /// <summary>
-/// Levels for one zone in the WebGUI: the zone max, mute, the active
+/// Levels for one zone in the WebGUI: the zone volume, mute, the active
 /// source, and one level per source and per speaker.
 /// </summary>
 public sealed record ZoneLevels

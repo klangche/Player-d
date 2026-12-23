@@ -6,8 +6,7 @@
 // When the zone app is not reachable, the mock seeds stay and changes
 // stay in memory.
 //
-// Volume: the zone master is the max in dB. A source or speaker level
-// stays at or below it.
+// Volume: the zone level in dB, with source and speaker trims added.
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -130,16 +129,6 @@ export function useStore(): Store {
   return store;
 }
 
-/** Set a zone max and pull its sources and speakers down to it. */
-function limitToMaster(zone: Zone, master: number): Zone {
-  return {
-    ...zone,
-    master,
-    sources: zone.sources.map((source) => (source.level > master ? { ...source, level: master } : source)),
-    speakers: zone.speakers.map((speaker) => (speaker.level > master ? { ...speaker, level: master } : speaker)),
-  };
-}
-
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -153,11 +142,9 @@ function applyLevels(zones: Zone[], levels: LevelsState): Zone[] {
     if (!saved) {
       return zone;
     }
-    const master = clampDb(saved.master);
-    return limitToMaster(
-      {
+    return {
         ...zone,
-        master,
+        master: clampDb(saved.master),
         muted: saved.muted,
         active: SOURCE_KINDS.includes(saved.active as SourceKind) ? (saved.active as SourceKind) : zone.active,
         sources: zone.sources.map((source) => {
@@ -168,9 +155,7 @@ function applyLevels(zones: Zone[], levels: LevelsState): Zone[] {
           const level = saved.speakers?.[speaker.id];
           return level ? { ...speaker, level: clampDb(level.level), muted: level.muted } : speaker;
         }),
-      },
-      master,
-    );
+    };
   });
 }
 
@@ -433,11 +418,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (zone.slug !== slug) {
           return zone;
         }
-        if (change.master === undefined) {
-          return { ...zone, ...change };
-        }
-        const master = clampDb(change.master);
-        return limitToMaster({ ...zone, ...change, master }, master);
+        return { ...zone, ...change, master: clampDb(change.master ?? zone.master) };
       });
       setZones(next);
       queueSaveLevels(next);
@@ -631,7 +612,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (zone.slug !== zoneSlug) {
             return zone;
           }
-          const level = change.level === undefined ? undefined : Math.min(clampDb(change.level), zone.master);
+          const level = change.level === undefined ? undefined : clampDb(change.level);
           return {
             ...zone,
             speakers: zone.speakers.map((speaker) =>
