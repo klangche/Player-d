@@ -4,6 +4,7 @@ import { LAYOUT_LABEL, SOURCE_LABEL, type Zone, type ZoneGroup } from "../mock";
 import { placeComplete } from "../places";
 import { useStore } from "../store";
 import { LevelSlider, Link, MuteButton } from "../ui";
+import { ShareLink } from "./ShareLink";
 
 function RenameRow({ current, label, onRename }: {
   current: string;
@@ -142,6 +143,8 @@ function ZoneDetail({ zone }: { zone: Zone }) {
             {place && placeComplete(place) ? `${place.building} · ${place.floor} · ${place.room}. ` : "No location set. "}
             The location is set on the Places page.
           </p>
+
+          {store.demo ? null : <ShareLink key={zone.slug} path={`/z/${zone.slug}`} />}
         </div>
       </div>
     </section>
@@ -183,6 +186,8 @@ function GroupDetail({ group }: { group: ZoneGroup }) {
           </li>
         ))}
       </ul>
+
+      {store.demo ? null : <ShareLink key={group.slug} path={`/g/${group.slug}`} />}
 
       <h2 className="section-title">Linked zone</h2>
       <RenameRow

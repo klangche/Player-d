@@ -87,6 +87,8 @@ All screenshots are the real WebGUI with the demo data.
   for the primary zone only and off by default. No Tidal Connect
 - Own web address per zone: `<host>:<port>/z/<zone>`, without the
   setup pages
+- Zone links: the admin chooses per zone link what works without a sign-in
+  (now playing, volume and mute, source and speaker levels). Closed by default.
 - Login: every installation generates a unique password, printed once in
   the log, which must be changed at the first login
 - Lifetime license per company, verified offline, unlimited use

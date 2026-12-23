@@ -10,6 +10,7 @@ import { Patch } from "./screens/Patch";
 import { Settings } from "./screens/Settings";
 import { Login } from "./screens/Login";
 import { ChangePassword } from "./screens/ChangePassword";
+import { GuestZone } from "./screens/GuestZone";
 
 const SESSION_KEY = "pd-test-login";
 
@@ -18,6 +19,11 @@ type Auth =
   /** The zone app does not answer: demo data, for the README screenshots. */
   | { mode: "test"; signedIn: boolean }
   | { mode: "live"; signedIn: boolean; mustChange: boolean };
+
+/** A zone or linked zone address. */
+function isZonePath(path: string): boolean {
+  return path.startsWith("/z/") || path.startsWith("/g/");
+}
 
 function Screen({ path }: { path: string }) {
   if (path.startsWith("/z/")) {
@@ -52,7 +58,7 @@ function isTab(path: string, to: string): boolean {
 function Shell({ path }: { path: string }) {
   const store = useStore();
   // A zone address is the guest view: no way into setup or settings.
-  const zoneMode = path.startsWith("/z/") || path.startsWith("/g/");
+  const zoneMode = isZonePath(path);
   const problem = [store.placesError, store.levelsError, store.danteError, store.groupsError].find(Boolean);
 
   return (
@@ -153,6 +159,8 @@ export function App() {
         <main className="login">
           <p className="hint">Loading...</p>
         </main>
+      ) : !isSignedIn && auth.mode === "live" && isZonePath(path) ? (
+        <GuestZone key={path} slug={path.slice(3)} login={<Login live onSignedIn={signedIn} />} />
       ) : !isSignedIn ? (
         <Login live={auth.mode === "live"} onSignedIn={signedIn} />
       ) : auth.mode === "live" && auth.mustChange ? (
