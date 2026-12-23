@@ -62,7 +62,7 @@ echo "Installing"
 (
     while sleep 20; do
         grep -a -q 'INPUT critical preseed/command_failed' "$work/install.log" 2>/dev/null &&
-            { pkill -f "$work/disk.qcow2"; echo "a command in the installer failed" >> "$work/failed"; break; }
+            { echo "a command in the installer failed" > "$work/failed"; pkill -f "$work/disk.qcow2"; break; }
     done
 ) &
 watch=$!
