@@ -40,6 +40,9 @@ d-i grub-installer/only_debian boolean true
 d-i finish-install/reboot_in_progress note
 d-i debian-installer/exit/poweroff boolean true
 ANSWERS
+    # Copy the installer's own log to the serial console, so a stuck install
+    # shows the question or step it stopped at.
+    echo 'd-i preseed/early_command string tail -f /var/log/syslog > /dev/ttyS0 2>&1 &'
     # After the real install step, print the zone log to the serial console.
     printf '%s && printf "%%s\\n" "[Unit]" "After=player-d-zone.service" "[Service]" "ExecStart=/bin/sh -c '\''sleep 40; journalctl -u player-d-zone --no-pager > /dev/ttyS0'\''" "[Install]" "WantedBy=multi-user.target" > /target/etc/systemd/system/pd-test-log.service && in-target systemctl enable pd-test-log.service\n' \
         "$(grep '^d-i preseed/late_command' "$repo/packaging/iso/preseed.cfg")"
@@ -58,8 +61,12 @@ timeout 1800 qemu-system-x86_64 $accel -m 2048 -smp 2 -nographic -no-reboot \
     -drive "file=$work/disk.qcow2,if=virtio" -cdrom "$iso" \
     -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
     -kernel "$work/vmlinuz" -initrd "$work/initrd.gz" \
-    -append "console=ttyS0 auto=true priority=critical locale=en_US.UTF-8 keymap=us url=http://10.0.2.2:8000/test.cfg ---" \
-    > "$work/install.log" 2>&1 || { tail -c 4000 "$work/install.log"; exit 1; }
+    -append "console=ttyS0 DEBCONF_DEBUG=5 auto=true priority=critical locale=en_US.UTF-8 keymap=us url=http://10.0.2.2:8000/test.cfg ---" \
+    > "$work/install.log" 2>&1 || {
+    # Without the screen control codes, so the log can be read.
+    sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\x1b[()][A-Z0-9]//g' "$work/install.log" | grep -a -v '\*installer' | tail -c 30000
+    exit 1
+}
 
 echo "Booting the installed disk"
 qemu-system-x86_64 $accel -m 2048 -smp 2 -display none -serial "file:$work/boot.log" \
