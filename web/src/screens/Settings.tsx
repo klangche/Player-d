@@ -13,9 +13,7 @@ import {
   type NetworkSettings,
   type ZoneSettings,
 } from "../api";
-import { FEATURE_STATUS } from "../mock";
 import { useStore } from "../store";
-import { Bang, NotYet } from "../ui";
 import { ChangePassword } from "./ChangePassword";
 
 function Card({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
@@ -153,67 +151,18 @@ export function Settings() {
         <h1>Settings</h1>
       </header>
 
-      <Card title="Test build status" action={<Bang reason="This card exists only in the test build; it is not part of the product GUI." />}>
-        <ul className="status-list">
-          {FEATURE_STATUS.map((feature) => (
-            <li key={feature.name}>
-              {feature.state === "works" ? (
-                <span className="ok" aria-label="Works">
-                  ✓
-                </span>
-              ) : (
-                <span className="bang bang-inline" aria-hidden>
-                  !
-                </span>
-              )}
-              <span>
-                <strong>{feature.name}</strong>
-                <small>{feature.note}</small>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <button type="button" className="button" onClick={() => store.reset()}>
-          Reset mock data
-        </button>
-      </Card>
-
-      <Card title="Account">
-        {auth?.signedIn ? (
-          <>
-            <p className="hint">Change the admin password. Other devices are signed out; this one stays.</p>
-            <ChangePassword />
-            <div className="settings-row">
-              <span>Sign out of all sessions</span>
-              <button type="button" className="button" onClick={signEverywhereOut}>
-                Sign out
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="settings-row">
-              <span>Change password</span>
-              <NotYet reason="Change the password after signing in. When the zone app answers, this button goes away." className="button">
-                Change
-              </NotYet>
-            </div>
-            <div className="settings-row">
-              <span>Sign out of all sessions</span>
-              <NotYet reason="Sessions exist only when the zone app answers. The test build has no session." className="button">
-                Sign out
-              </NotYet>
-            </div>
-          </>
-        )}
-      </Card>
-
-      <Card title="License" action={<Bang reason="The offline license is not built yet (step 11)." />}>
-        <p className="hint">Holder: Unlicensed · Edition: test build</p>
-        <NotYet reason="Importing an offline signed license key is not built yet (step 11)." className="button">
-          Import license
-        </NotYet>
-      </Card>
+      {auth?.signedIn ? (
+        <Card title="Account">
+          <p className="hint">Change the admin password. Other devices are signed out; this one stays.</p>
+          <ChangePassword />
+          <div className="settings-row">
+            <span>Sign out of all sessions</span>
+            <button type="button" className="button" onClick={signEverywhereOut}>
+              Sign out
+            </button>
+          </div>
+        </Card>
+      ) : null}
 
       <Card title="Network">
         {networkError ? (
@@ -242,10 +191,10 @@ export function Settings() {
             <p className="hint">
               Select the network card on the Dante network.
               {network.interfaces.length < 2
-                ? " Only one network card found. Add a second network card in Proxmox: Hardware > Add > Network Device, on the Dante bridge. Then select it here."
+                ? " Only one network card found. Add a second one for the Dante network, then select it here."
                 : ""}
             </p>
-            <p className="hint">Current: {network.danteNic}. Saved in /var/lib/player-d/dante-nic.</p>
+            <p className="hint">Current: {network.danteNic}</p>
             <button type="button" className="button wide" onClick={saveDanteNic} disabled={networkSaving || !networkNic}>
               {networkSaving ? "Saving..." : "Save Dante NIC"}
             </button>
@@ -265,45 +214,16 @@ export function Settings() {
             </dd>
           </div>
           <div>
+            <dt>Zones</dt>
+            <dd>{store.zones.length}</dd>
+          </div>
+          <div>
             <dt>Dante speakers</dt>
             <dd>
               {store.devices.length} devices · {store.patch.length} mapped
-              {store.danteLive === true ? ", saved in /config/dante.json" : store.danteLive === false ? ", mock only" : ", checking…"}
-            </dd>
-          </div>
-          <div>
-            <dt>Linked zones</dt>
-            <dd>
-              {store.groups.map((g) => g.name).join(", ") || "none"}
-              {store.groupsLive === true ? ", saved in /config/groups.json" : store.groupsLive === false ? ", mock only" : ", checking…"}
-            </dd>
-          </div>
-          <div>
-            <dt>Places (buildings, floors, rooms)</dt>
-            <dd>
-              {store.places.length} zones · {store.plans.length} floor plans
-              {store.placesLive === true ? ", saved in /var/lib/player-d/places.json" : store.placesLive === false ? ", mock only" : ", checking…"}
-            </dd>
-          </div>
-          <div>
-            <dt>Zone levels and active source</dt>
-            <dd>
-              {store.levelsLive === true ? "saved in /config/levels.json" : store.levelsLive === false ? "mock only" : "checking…"}
             </dd>
           </div>
         </dl>
-        <div className="settings-row">
-          <span>Restart services</span>
-          <NotYet reason="Service restart needs the real service manager (step 11)." className="button">
-            Restart
-          </NotYet>
-        </div>
-        <div className="settings-row">
-          <span>Download logs</span>
-          <NotYet reason="Log download is not built yet (step 11)." className="button">
-            Download
-          </NotYet>
-        </div>
       </Card>
 
       <Card title="Zone">
@@ -313,7 +233,7 @@ export function Settings() {
           isDeleting ? (
             <div>
               <p className="hint">
-                Delete zone "{zone.name}"? Type <strong>delete</strong> and the exact zone name. This writes to /config/zone.json in the zone app.
+                Delete zone "{zone.name}"? Type <strong>delete</strong> and the exact zone name. 
               </p>
               <label className="field">
                 Zone name (exact)
@@ -350,7 +270,7 @@ export function Settings() {
                 Speakers, separated by comma
                 <input value={zoneSpeakersText} onChange={(e) => setZoneSpeakersText(e.target.value)} disabled={zoneSaving} />
               </label>
-              <p className="hint">A new zone has the name Zone. Set a name, channels and speakers to make it your zone. Web port: {zone.port} (set in the zone env file, not changed here). Values are saved in the zone app. Dante speakers are mapped in Setup · Dante manager. No password is needed; the admin session is enough.</p>
+              <p className="hint">The Dante name is the device name in Dante Controller. Web port: {zone.port} (set in the zone env file). Speakers are mapped on the Speakers page.</p>
               <button type="button" className="button wide" onClick={save} disabled={zoneSaving}>
                 {zoneSaving ? "Saving..." : "Save zone"}
               </button>
@@ -365,7 +285,6 @@ export function Settings() {
         )}
       </Card>
 
-      <p className="hint">Build: test build with mock data. Real values come from the zone app in steps 2 to 11.</p>
     </section>
   );
 }

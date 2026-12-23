@@ -1,12 +1,7 @@
-// In-memory model for the test build (#66). It follows docs/gui-spec.md,
-// but it is a mock: nothing here talks to a receiver, a Dante device or
-// a database. Real state arrives in the v0.3 steps.
+// The zone, speaker and map types, plus the demo data that is shown only
+// when the zone app does not answer (README screenshots).
 //
 // Rx only: one patch row is one speaker.
-
-// The feature flags live in features.json so the README generator
-// (scripts/readme.mjs) reads the same list as the Settings card.
-import featureFlags from "./features.json";
 
 export type Layout = "stereo" | "mono-lr" | "mono-l" | "mono-r";
 export type SourceKind = "spotify" | "airplay" | "tidal" | "dante" | "all";
@@ -44,6 +39,8 @@ export interface NowPlaying {
   artist: string;
   album: string;
   hue: number;
+  /** Cover image address, from the receiver. */
+  cover?: string;
 }
 
 export interface Speaker {
@@ -72,6 +69,10 @@ export interface Zone {
   sources: SourceState[];
   speakers: Speaker[];
   playing: Partial<Record<SourceKind, NowPlaying>>;
+  /** Spotify receiver state for this zone, when the zone app reports it. */
+  spotify?: { running: boolean; status: string };
+  /** true when the AirPlay receiver runs for this zone. */
+  airplay?: boolean;
   /** Level per zone slug for a linked group (e.g. "All zones"). */
   sends?: Record<string, number>;
   /** Group slug this zone belongs to (linked zones). Empty = unlinked. */
@@ -106,6 +107,8 @@ export interface PatchRow {
   zoneSlug: string;
   label: string;
   layout: Layout;
+  /** Zero-based transmit channel, assigned by the zone app. */
+  output?: number | null;
 }
 
 export interface PatchRequest {
@@ -295,12 +298,3 @@ export function linkedZones(zones: Zone[], slug: string): Zone[] {
 export function displayName(item: Zone | ZoneGroup): string {
   return item.name;
 }
-
-export interface FeatureStatus {
-  name: string;
-  state: "works" | "missing";
-  note: string;
-}
-
-/** The status card in Settings. Keep it in step with the ! marks. */
-export const FEATURE_STATUS: FeatureStatus[] = featureFlags as FeatureStatus[];

@@ -5,6 +5,11 @@ Date: 2026-12-18. Guide: `mankidev/antialgorithm` (MIT). The screen is
 styles are at the end of `web/src/styles.css`. Test build screenshot:
 [images/gui-mixer.png](images/gui-mixer.png).
 
+Update 2026-12-23: the screen keeps the matrix field, but uses the
+app's own colours, type and corner radius in light and dark, so it
+reads as one product with the other screens. The dark board and copper
+palette described below are replaced.
+
 ## The default and why it is not used
 
 The first design that comes to mind is a dark studio dashboard: a left

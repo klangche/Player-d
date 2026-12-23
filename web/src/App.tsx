@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchAuthStatus, signOut } from "./api";
-import { StoreProvider } from "./store";
-import { Link, NavIcon, TestBuild, usePath } from "./ui";
+import { StoreProvider, useStore } from "./store";
+import { Link, NavIcon, usePath } from "./ui";
 import { Zones } from "./screens/Zones";
 import { Mixer } from "./screens/Mixer";
 import { Places } from "./screens/Places";
@@ -15,7 +15,7 @@ const SESSION_KEY = "pd-test-login";
 
 type Auth =
   | { mode: "checking" }
-  /** The zone app does not answer: the README screenshot build. */
+  /** The zone app does not answer: demo data, for the README screenshots. */
   | { mode: "test"; signedIn: boolean }
   | { mode: "live"; signedIn: boolean; mustChange: boolean };
 
@@ -50,38 +50,50 @@ function isTab(path: string, to: string): boolean {
 }
 
 function Shell({ path }: { path: string }) {
+  const store = useStore();
+  // A zone address is the guest view: no way into setup or settings.
   const zoneMode = path.startsWith("/z/") || path.startsWith("/g/");
+  const problem = [store.placesError, store.levelsError, store.danteError, store.groupsError].find(Boolean);
 
   return (
     <div className={`app ${zoneMode ? "zone-mode" : ""}`.trim()}>
-      {!zoneMode ? (
-        <nav className="rail" aria-label="Main">
-          <span className="brand">Player-d</span>
-          <Link to="/" className={isTab(path, "/") ? "active" : ""}>
-            <NavIcon name="zones" />
-            Zones
-          </Link>
-          <Link to="/mixer" className={isTab(path, "/mixer") ? "active" : ""}>
-            <NavIcon name="mixer" />
-            Mixer
-          </Link>
-          <Link to="/places" className={isTab(path, "/places") ? "active" : ""}>
-            <NavIcon name="places" />
-            Places
-          </Link>
-          <Link to="/setup/dante" className={isTab(path, "/setup") ? "active" : ""}>
-            <NavIcon name="setup" />
-            Setup
-          </Link>
-          <Link to="/settings" className={isTab(path, "/settings") ? "active" : ""}>
-            <NavIcon name="settings" />
-            Settings
-          </Link>
-          <span className="rail-foot">test build</span>
-        </nav>
-      ) : null}
+      {zoneMode ? null : (
+      <nav className="rail" aria-label="Main">
+        <span className="brand">Player-d</span>
+        <Link to="/" className={isTab(path, "/") ? "active" : ""}>
+          <NavIcon name="zones" />
+          Zones
+        </Link>
+        <Link to="/mixer" className={isTab(path, "/mixer") ? "active" : ""}>
+          <NavIcon name="mixer" />
+          Mixer
+        </Link>
+        <Link to="/places" className={isTab(path, "/places") ? "active" : ""}>
+          <NavIcon name="places" />
+          Places
+        </Link>
+        <Link to="/setup/dante" className={isTab(path, "/setup") ? "active" : ""}>
+          <NavIcon name="setup" />
+          Speakers
+        </Link>
+        <Link to="/settings" className={isTab(path, "/settings") ? "active" : ""}>
+          <NavIcon name="settings" />
+          Settings
+        </Link>
+      </nav>
+      )}
       <main className="content">
-        <Screen path={path} />
+        {store.demo ? (
+          <p className="banner">Demo data. The zone app is not reachable, so nothing here is saved or played.</p>
+        ) : problem ? (
+          <div className="banner" role="alert">
+            <span>{problem}</span>
+            <button type="button" className="button" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          </div>
+        ) : null}
+        {store.ready ? <Screen path={path} /> : <p className="screen hint">Loading...</p>}
       </main>
     </div>
   );
@@ -136,7 +148,7 @@ export function App() {
     auth.mode === "live" ? auth.signedIn : auth.mode === "test" ? auth.signedIn : false;
 
   return (
-    <TestBuild>
+    <>
       {auth.mode === "checking" ? (
         <main className="login">
           <p className="hint">Loading...</p>
@@ -146,10 +158,10 @@ export function App() {
       ) : auth.mode === "live" && auth.mustChange ? (
         <ChangePassword forced onDone={passwordChanged} onSignOut={signOutHere} />
       ) : (
-        <StoreProvider>
+        <StoreProvider demo={auth.mode === "test"}>
           <Shell path={path} />
         </StoreProvider>
       )}
-    </TestBuild>
+    </>
   );
 }

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { fetchZone } from "../api";
+import { txLabel } from "../live";
 import { LAYOUT_LABEL, MAX_CHANNELS, speakerChannelCount, type Layout } from "../mock";
 import { useStore, usedChannels } from "../store";
-import { Bang, Link, NotYet } from "../ui";
 
 export function Patch() {
   const store = useStore();
@@ -18,6 +19,12 @@ export function Patch() {
   const [showAdd, setShowAdd] = useState(false);
 
   const speakers = speakerChannelCount(store.patch);
+  const [danteName, setDanteName] = useState("Player-d");
+
+  useEffect(() => {
+    if (store.demo) return;
+    fetchZone().then((zone) => setDanteName(zone.danteName), () => {});
+  }, [store.demo]);
 
   function open(deviceId: string, channel: number) {
     setPick({ deviceId, channel });
@@ -72,21 +79,15 @@ export function Patch() {
   return (
     <section className="screen patch-screen">
       <header className="screen-head">
-        <h1>Setup · Dante manager</h1>
-        <NotYet reason="Network scan is not built yet. Add a Dante speaker by name, IP and channel count." className="button">
-          Scan
-        </NotYet>
+        <h1>Speakers</h1>
       </header>
 
       <p className="hint">
-        Dante only. Every Dante device is a speaker. Map each speaker to a zone. Move it any time. A speaker works
-        in that zone only.
+        Map each Dante speaker channel to a zone here. Then, in Dante Controller, subscribe that speaker channel to the
+        transmit channel of the device <strong>{danteName}</strong> shown under Send from.
       </p>
       <p className="counts">
         Speaker channels <strong>{speakers}</strong>/{MAX_CHANNELS}
-        {store.danteLive === true ? " · saved in /config/dante.json" : null}
-        {store.danteLive === false ? ` · zone app not reachable (${store.danteError}). Changes stay in this browser.` : null}
-        {store.danteLive === null ? " · checking the zone app…" : null}
       </p>
 
       <div className="patch-layout">
@@ -95,12 +96,12 @@ export function Patch() {
           {store.devices.map((device) => {
             const used = usedChannels(store.patch, device.id);
             return (
-              <details className="card device" key={device.id} open={device.id === "dante-s1"}>
+              <details className="card device" key={device.id} open={store.devices.length <= 3}>
                 <summary>
-                  <span className={`signal ${device.reachable ? "live" : ""}`} />
                   <strong>{device.name}</strong>
                   <small>
-                    {device.ip} · {device.rate / 1000}k · Rx {device.rxChannels}
+                    {device.ip ? `${device.ip} · ` : ""}
+                    {device.rxChannels} channels
                   </small>
                 </summary>
                 <div className="channels">
@@ -182,6 +183,7 @@ export function Patch() {
                   <th>Zone</th>
                   <th>Label</th>
                   <th>Layout</th>
+                  <th>Send from</th>
                   <th />
                 </tr>
               </thead>
@@ -207,6 +209,7 @@ export function Patch() {
                       </td>
                       <td>{row.label}</td>
                       <td>{LAYOUT_LABEL[row.layout]}</td>
+                      <td>{txLabel(row.output, row.layout === "stereo")}</td>
                       <td>
                         <button
                           type="button"
@@ -225,14 +228,7 @@ export function Patch() {
           </div>
           {store.patch.length === 0 ? <p className="hint">No speakers mapped yet. Tap a free Rx channel on a Dante speaker.</p> : null}
           {mapMsg ? <p className="hint">{mapMsg}</p> : null}
-          <p className="hint">
-            Rules: one speaker per Rx channel, at most {MAX_CHANNELS} speaker channels. Change the zone in the table
-            to move a speaker. The map is saved in /config/dante.json in the zone app.{" "}
-            <Bang reason="Sending subscriptions to real Dante devices needs the Dante controller (step 8). The map is saved in the app only." />
-          </p>
-          <NotYet reason="Writing subscriptions to real Dante devices is not built yet (step 8). The map above is app state only." className="button primary">
-            Send to devices
-          </NotYet>
+          <p className="hint">One speaker per channel, at most {MAX_CHANNELS} speaker channels.</p>
         </div>
       </div>
 

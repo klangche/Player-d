@@ -1,31 +1,21 @@
 import { useState } from "react";
-import { LAYOUT_LABEL, SOURCE_LABEL, type ZoneGroup } from "../mock";
-import { Spectrum } from "../Spectrum";
-import { MIN_DB } from "../volume";
-import { useStore, type AnyZone } from "../store";
-import { Art, Link, LevelSlider, Playing, Toggle } from "../ui";
-
-function isGroup(item: AnyZone): item is ZoneGroup {
-  return "sends" in item && !(item as { speakers?: unknown }).speakers;
-}
+import { groupLevel, groupMuted, zoneStatus } from "../live";
+import { useStore } from "../store";
+import { LevelSlider, Link, MuteButton } from "../ui";
 
 export function Zones() {
   const store = useStore();
+  const [linking, setLinking] = useState(false);
   const [linkName, setLinkName] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
-  const [linkMsg, setLinkMsg] = useState<string | null>(null);
+  const groups = store.groups.filter((group) => store.zonesIn(group.slug).length > (group.slug === "all-zones" ? 1 : 0));
 
   function togglePick(slug: string) {
     setPicked((current) => (current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug]));
   }
 
-  function createLinked() {
-    if (picked.length < 2) {
-      setLinkMsg("Pick at least two zones to link.");
-      return;
-    }
-    const slug = store.createGroup(linkName, picked);
-    setLinkMsg(`Linked zone "${linkName.trim() || "Linked zones"}" created (${slug}). Zones still work alone.`);
+  function closeLink() {
+    setLinking(false);
     setLinkName("");
     setPicked([]);
   }
@@ -34,140 +24,126 @@ export function Zones() {
     <section className="screen">
       <header className="screen-head">
         <h1>Zones</h1>
-        <Link to="/settings" className="icon-btn" aria-label="Settings">
-          ⚙
+        {store.zones.length > 1 ? (
+          <button type="button" className="button" onClick={() => setLinking(true)}>
+            Link zones
+          </button>
+        ) : null}
+        <Link to="/places" className="button">
+          Add zone
         </Link>
       </header>
 
-      <div className="zone-list">
-        {store.allZones().map((item) => {
-          const group = isGroup(item);
-          const now = item.playing[item.active];
-          const playing = group
-            ? Object.values(item.sends).some((level) => level > MIN_DB)
-            : Boolean(now);
-          const zones = group ? store.zonesIn(item.slug) : [];
-          const linkedName = !group && item.groupSlug
-            ? store.group(item.groupSlug)?.name
-            : undefined;
-          return (
-            <article className={`card zone-card ${item.muted ? "is-muted" : ""}`.trim()} key={item.slug}>
-              <Link to={`/z/${item.slug}`} className="zone-card-main">
-                <Art hue={group ? 205 : now?.hue ?? 200}>
-                  {!group && now ? (
-                    <Spectrum
-                      compact
-                      hue={now.hue}
-                      seed={`${now.title}${now.album}`}
-                      playing={!item.muted}
-                    />
-                  ) : null}
-                </Art>
-                <div className="zone-card-text">
-                  <h2>
-                    {item.name}
-                    {playing && !item.muted ? <Playing label="Playing" /> : null}
-                  </h2>
-                  <p>
-                    {group
-                      ? zones.length > 0
-                        ? `${zones.map((z) => z.name).join(" + ")}`
-                        : "Nothing playing"
-                      : now
-                        ? `${now.title} - ${now.artist}`
-                        : "Nothing playing"}
-                  </p>
-                  <span className="badge">
-                    {group
-                      ? "Linked zones"
-                      : linkedName === SOURCE_LABEL[item.active]
-                        ? `${SOURCE_LABEL[item.active]} source`
-                        : `${SOURCE_LABEL[item.active]}${linkedName ? ` · in ${linkedName}` : ""}`}
-                  </span>
-                </div>
-              </Link>
-              <div className="zone-card-controls">
-                <LevelSlider
-                  compact
-                  steppers
-                  label={`${item.name} max volume`}
-                  value={item.master}
-                  muted={item.muted}
-                  onChange={(level) =>
-                    group
-                      ? store.setGroup(item.slug, { master: level, muted: false })
-                      : store.setZone(item.slug, { master: level, muted: false })
-                  }
-                />
-                <Toggle
-                  label={`${item.name} mute`}
-                  checked={item.muted}
-                  onChange={(muted) =>
-                    group ? store.setGroup(item.slug, { muted }) : store.setZone(item.slug, { muted })
-                  }
-                />
-              </div>
-              {group ? (
-                <div className="group-actions">
-                  <Link to={`/z/${item.slug}`} className="button">
-                    Open linked zone
-                  </Link>
-                  <button type="button" className="button danger" onClick={() => store.unlinkGroup(item.slug)}>
-                    Unlink zones
-                  </button>
-                </div>
-              ) : null}
-            </article>
-          );
-        })}
-      </div>
-
-      <section className="card settings-card link-card">
-        <h2>Link zones freely</h2>
+      {store.zones.length === 0 ? (
         <p className="hint">
-          Any zones can join a combined zone with any name. Linked zones still work alone. Pick zones, type a name,
-          then link.
+          No zones yet. <Link to="/places">Add a zone in Places</Link>.
         </p>
-        <div className="link-picks">
+      ) : (
+        <ul className="list">
           {store.zones.map((zone) => (
-            <label key={zone.slug} className="link-pick">
-              <input
-                type="checkbox"
-                checked={picked.includes(zone.slug)}
-                onChange={() => togglePick(zone.slug)}
+            <li className={`zone-row ${zone.muted ? "is-muted" : ""}`.trim()} key={zone.slug}>
+              <Link to={`/z/${zone.slug}`} className="zone-name">
+                <strong>{zone.name}</strong>
+                <small>{zoneStatus(zone)}</small>
+              </Link>
+              <LevelSlider
+                steppers
+                label={`${zone.name} volume`}
+                value={zone.master}
+                muted={zone.muted}
+                onChange={(master) => store.setZone(zone.slug, { master, muted: false })}
               />
-              <span>
-                {zone.name}
-                {zone.groupSlug ? (
-                  <small> · in {store.group(zone.groupSlug)?.name ?? zone.groupSlug}</small>
-                ) : null}
-              </span>
-            </label>
+              <MuteButton
+                label={zone.name}
+                muted={zone.muted}
+                onChange={(muted) => store.setZone(zone.slug, { muted })}
+              />
+            </li>
           ))}
-        </div>
-        <label className="field">
-          Combined zone name
-          <input
-            value={linkName}
-            onChange={(e) => setLinkName(e.target.value)}
-            placeholder="All zones, Party, Garden party…"
-          />
-        </label>
-        <button
-          type="button"
-          className="button primary wide"
-          onClick={createLinked}
-          disabled={picked.length < 2}
-        >
-          Link zones ({picked.length} picked)
-        </button>
-        {linkMsg ? <p className="hint">{linkMsg}</p> : null}
-      </section>
+        </ul>
+      )}
 
-      <p className="hint">
-        Max is the zone volume in dB. 0 dB is full and -∞ is the lowest. A linked zone has its own max and a
-        level per zone. Speaker layouts: {Object.values(LAYOUT_LABEL).join(", ")}.
-      </p>
+      {groups.length > 0 ? (
+        <>
+          <h2 className="section-title">Linked zones</h2>
+          <ul className="list">
+            {groups.map((group) => {
+              const members = store.zonesIn(group.slug);
+              const muted = groupMuted(members);
+              return (
+                <li className={`zone-row ${muted ? "is-muted" : ""}`.trim()} key={group.slug}>
+                  <Link to={`/g/${group.slug}`} className="zone-name">
+                    <strong>{group.name}</strong>
+                    <small>{members.map((zone) => zone.name).join(", ")}</small>
+                  </Link>
+                  <LevelSlider
+                    steppers
+                    label={`${group.name} volume`}
+                    value={groupLevel(members)}
+                    muted={muted}
+                    onChange={(level) => store.setGroupLevel(group.slug, level)}
+                  />
+                  <MuteButton
+                    label={group.name}
+                    muted={muted}
+                    onChange={(next) => store.setGroupMuted(group.slug, next)}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : null}
+
+      {linking ? (
+        <div className="modal-backdrop" onClick={closeLink}>
+          <form
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Link zones"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.key === "Escape" && closeLink()}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (picked.length < 2) return;
+              store.createGroup(linkName, picked);
+              closeLink();
+            }}
+          >
+            <h2>Link zones</h2>
+            <p className="hint">One volume and one mute for several zones. Each zone still works alone.</p>
+            <div className="link-picks">
+              {store.zones.map((zone, index) => (
+                <label key={zone.slug} className="link-pick">
+                  <input
+                    type="checkbox"
+                    autoFocus={index === 0}
+                    checked={picked.includes(zone.slug)}
+                    onChange={() => togglePick(zone.slug)}
+                  />
+                  <span>
+                    {zone.name}
+                    {zone.groupSlug ? <small> · now in {store.group(zone.groupSlug)?.name}</small> : null}
+                  </span>
+                </label>
+              ))}
+            </div>
+            <label className="field">
+              Name
+              <input value={linkName} onChange={(e) => setLinkName(e.target.value)} placeholder="Downstairs" />
+            </label>
+            <div className="modal-actions">
+              <button type="button" className="button" onClick={closeLink}>
+                Cancel
+              </button>
+              <button type="submit" className="button primary" disabled={picked.length < 2}>
+                Link {picked.length} zones
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </section>
   );
 }
