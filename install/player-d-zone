@@ -39,9 +39,17 @@ PLAYERD_SAMPLE_RATE="48000"
 PLAYERD_DANTE_NIC="$nic"
 PLAYERD_AIRPLAY="${PLAYERD_AIRPLAY:-0}"
 EOF
-    # A NIC saved in Settings > Network wins over this file. Drop it so
-    # the answer above takes effect.
-    rm -f /var/lib/player-d/dante-nic
+    # Values saved by the app win over this file. Drop them so the answers
+    # above take effect.
+    state="${PLAYERD_STATE_DIR:-/var/lib/player-d}"
+    rm -f "$state/dante-nic" "$state/zone.json"
+    # The first start saved one zone with no location under the old name.
+    # Drop it too, unless zones have been added or placed since.
+    if [ -r "$state/places.json" ] \
+        && [ "$(grep -o '"Slug"' "$state/places.json" | wc -l)" -eq 1 ] \
+        && grep -q '"Building":""' "$state/places.json"; then
+        rm -f "$state/places.json"
+    fi
     printf 'Wrote %s. Apply it: systemctl restart player-d-zone\n' "$env_file"
 }
 
@@ -49,6 +57,11 @@ case "${1:-start}" in
     setup) setup ;;
     doctor)
         shift
+        # The service gets its network card from the env file; so must doctor.
+        if [ -z "${PLAYERD_DANTE_NIC:-}" ] && [ -r "$env_file" ]; then
+            PLAYERD_DANTE_NIC="$(sed -n 's/^PLAYERD_DANTE_NIC="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$env_file")"
+            export PLAYERD_DANTE_NIC
+        fi
         config_dir="${PLAYERD_CONFIG_DIR:-/var/lib/player-d}"
         if [ -r "$config_dir/dante-nic" ]; then
             saved_nic=""
