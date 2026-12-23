@@ -19,10 +19,11 @@ public class MixerMathTests
     [Theory]
     [InlineData(0, 0, 0, 0)]
     [InlineData(-12, 0, 0, -12)]
-    [InlineData(0, -18, -20, -38)]
-    [InlineData(-12, -18, -20, -38)]
+    [InlineData(-6, -18, -20, -44)]
+    [InlineData(-12, -18, -40, -60)]
+    [InlineData(-60, 0, 0, -60)]
     [InlineData(-80, 0, 0, -60)]
-    public void Zone_max_is_a_ceiling_on_the_applied_gain(int master, int source, int speaker, int expected)
+    public void Zone_volume_and_trims_add_up(int master, int source, int speaker, int expected)
     {
         Assert.Equal(expected, MixerMath.GainDb(master, source, speaker));
     }
