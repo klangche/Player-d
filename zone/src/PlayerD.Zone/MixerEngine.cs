@@ -23,19 +23,21 @@ public sealed class MixerEngine : IDisposable
     private readonly Func<SiteLayout> _layout;
     private readonly ILogger _log;
     private readonly Receivers? _receivers;
+    private readonly PanicStore? _panic;
     private readonly object _gate = new();
     private CancellationTokenSource? _cts;
     private Task? _task;
     private volatile bool _running;
     private string? _error;
 
-    public MixerEngine(MixerStore store, LevelsStore levels, Func<SiteLayout> layout, ILogger log, Receivers? receivers = null)
+    public MixerEngine(MixerStore store, LevelsStore levels, Func<SiteLayout> layout, ILogger log, Receivers? receivers = null, PanicStore? panic = null)
     {
         _store = store;
         _levels = levels;
         _layout = layout;
         _log = log;
         _receivers = receivers;
+        _panic = panic;
     }
 
     public bool Running => _running;
@@ -277,8 +279,13 @@ public sealed class MixerEngine : IDisposable
                     }
                 }
 
+                // PANIC sends silence to every output. Receivers and inputs
+                // are still read above, so sound comes back in real time.
                 Array.Clear(txBytes);
-                MixerMath.WriteBus(txBytes, txBus, frames, layout.TxChannels);
+                if (_panic?.Active != true)
+                {
+                    MixerMath.WriteBus(txBytes, txBus, frames, layout.TxChannels);
+                }
                 var wrote = snd_pcm_writei(playback, txBytes, (ulong)frames);
                 if (wrote < 0)
                 {
