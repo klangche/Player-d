@@ -44,6 +44,12 @@ public sealed class AuthStore
         _setupCode = string.IsNullOrWhiteSpace(setupCode) ? null : setupCode.Trim();
 
         var saved = Load<State>(_path);
+        // Never treat a damaged file as "no accounts": that would open the
+        // setup to anyone and overwrite every account.
+        if (saved is null && File.Exists(_path))
+        {
+            throw new InvalidOperationException($"Cannot read {_path}. Restore it from a backup, or delete it to start over.");
+        }
         _state = saved ?? new State();
         if (saved is null && !reset)
         {
@@ -203,6 +209,7 @@ public sealed class AuthStore
         {
             var user = Find(username);
             if (user is null) return Fail("Sign in first.", 401);
+            if (user.MustChange) return Fail("Finish your account setup first.", 403);
             if (!user.Password.Matches(password ?? "")) return Fail("The current password is not correct.");
             var error = CheckQuestions(questions);
             if (error is not null) return Fail(error);
@@ -271,6 +278,11 @@ public sealed class AuthStore
         user.Password = Secret.Of(nextPassword!);
         user.MustChange = false;
         _state.Sessions.RemoveAll(session => session.User == user.Name);
+        // The new password works at once, also after too many wrong tries.
+        foreach (var attempt in _failures.Keys.Where(key => key.StartsWith("login|") && key.EndsWith("|" + user.Name)).ToList())
+        {
+            _failures.Remove(attempt);
+        }
         // The used key stops working; the answers stay.
         var key = MakeKey();
         user.RecoveryKey = HashToken(CleanKey(key));
@@ -481,6 +493,11 @@ public sealed class AuthStore
 
     private void Failed(string attempt)
     {
+        // Drop old entries, so made-up names do not grow the list for ever.
+        foreach (var old in _failures.Where(item => item.Value.Until <= Now()).Select(item => item.Key).ToList())
+        {
+            _failures.Remove(old);
+        }
         var count = _failures.TryGetValue(attempt, out var entry) && entry.Until > Now() ? entry.Count : 0;
         _failures[attempt] = (count + 1, Now() + (long)LockTime.TotalSeconds);
     }
@@ -532,7 +549,9 @@ public sealed class AuthStore
             {
                 Directory.CreateDirectory(directory);
             }
-            File.WriteAllText(_path, JsonSerializer.Serialize(_state));
+            // A power cut must not leave half a file.
+            File.WriteAllText(_path + ".tmp", JsonSerializer.Serialize(_state));
+            File.Move(_path + ".tmp", _path, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

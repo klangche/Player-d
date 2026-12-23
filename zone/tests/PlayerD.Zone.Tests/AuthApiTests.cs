@@ -229,6 +229,42 @@ public class AuthApiTests
     }
 
     [Fact]
+    public void A_damaged_accounts_file_stops_the_start()
+    {
+        var legacy = Path.Combine(Path.GetTempPath(), $"pd-bad-{Guid.NewGuid():N}.json");
+        File.WriteAllText(Path.ChangeExtension(legacy, ".accounts.json"), "{\"Users\":[");
+
+        Assert.Throws<InvalidOperationException>(() => new AuthStore(legacy, null, reset: false));
+    }
+
+    [Fact]
+    public async Task Recovery_lifts_the_sign_in_lock()
+    {
+        using var app = new ZoneAppFactory();
+        app.CreateSignedInClient();
+        var client = app.CreateClient();
+        for (var i = 0; i < 5; i++) await Login(client, "boss", "not-it");
+
+        await client.PostAsJsonAsync("/api/auth/forgot/answers",
+            new { username = "boss", answers = new[] { "rex", "lund", "old volvo" }, newPassword = "brand-new-pass" });
+
+        Assert.Equal(HttpStatusCode.OK, (await Login(client, "boss", "brand-new-pass")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_temporary_password_cannot_be_kept_through_recovery()
+    {
+        using var app = new ZoneAppFactory();
+        await app.CreateSignedInClient().PostAsJsonAsync("/api/users", new { username = "anna", password = "temporary-pass-1" });
+        var client = app.CreateClient();
+        ZoneAppFactory.Keep(client, await Login(client, "anna", "temporary-pass-1"));
+
+        var response = await client.PostAsJsonAsync("/api/auth/recovery", new { password = "temporary-pass-1", questions = Questions });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Sign_out_all_sessions_ends_the_session()
     {
         using var app = new ZoneAppFactory();
