@@ -50,23 +50,18 @@ All screenshots are the real WebGUI with the demo data.
 
 | Feature | Flag | Note |
 | ------- | ---- | ---- |
-| Zones list and zone view | Ready | The zone list and names come from the places in the zone app when it answers; speakers, sources and now playing are mock data. |
-| Buildings, floors, rooms and zones | Ready | Building, floor, room and zone name are required for every new or edited zone. Saved in /var/lib/player-d/places.json in the zone app. |
-| Room maps, floor plans and room layout | Ready | Room maps and floor plans (PNG, JPG or WebP, up to 5 MB) save in /var/lib/player-d/maps. Linked zones sit next to each other with no gap in the chosen direction (north, south, east or west); other rooms wrap side by side or underneath. |
-| Max, source, speaker levels in dB | Ready | Saved in /config/levels.json in the zone app, with the active source. Every zone's master, mute and levels feed the audio mixer; the primary zone falls back to mixer.json. Zone max limits sources and speakers. |
-| Dante Rx patch table and rules | Ready | Maps Dante speaker channels to zones. Saved in /config/dante.json in the zone app; nothing is sent to a device yet. |
-| Dante matrix mixer (256 x 256) | Ready | Any Dante input channel (RX) routes to any speaker output channel (TX) with a level and mute. One app and one Inferno device run every zone: speaker channels are allocated to zones in place order and each route is capped by the master level of the zone that owns its output. Saved in /config/mixer.json and read by the audio loop. Local Spotify and AirPlay receivers feed the primary zone only. Subscriptions to real Dante devices are not sent yet. |
-| Zone structure editing | Ready | Name, Dante name, channels and speakers are saved in /config/zone.json. The zone env file holds the Dante name and IP; the GUI holds the rest. |
-| Dante NIC selection | Ready | Settings > Network lists the host network interfaces with name and IPv4 address. Pick the Dante NIC. If only one interface is found, a hint says to add a second network card in Proxmox. Saved in /var/lib/player-d/dante-nic; restart the zone service to apply. Not checked on a Proxmox VM with two network cards. |
-| Zone groups (linked zones) | Ready | Any zones can link into a named combined zone. Saved in /config/groups.json in the zone app. |
-| Real health and version | Ready | Read from zone at /api/health. Health needs no login, so a monitor can check it. |
-| Login and first-run password | Ready | The first start makes a password and writes it once in the log. The hash and the sessions are in /config/auth.json. Every /api call needs a session. |
-| Dante discovery and pairing | **Not built** | Step 3 (zone) and step 8 (controller). |
-| Audio playback and transport | **Not built** | Steps 3 and 5 to 7. |
-| Round spectrum | **Not built** | Drawn in the browser; not the real audio signal. |
-| Spotify, AirPlay, Tidal receivers | **Not built** | Steps 5 to 7. |
-| License import | **Not built** | Step 11. |
-| Service restart and logs | **Not built** | Step 11. |
+| Zones and zone view | Ready | Zones, volume, source and speaker levels from the zone app. Demo data only when the app does not answer. |
+| Linked zones | Ready | One volume and mute for several zones; each keeps its balance and still works alone. |
+| Buildings, floors, rooms and maps | Ready | Set in Places, with room maps and floor plans. |
+| Dante speaker map | Ready | Maps speaker channels to zones and shows the transmit channel to subscribe in Dante Controller. |
+| Dante matrix mixer | Ready | Any Dante input to any speaker output, with level and mute. |
+| Spotify Connect per zone | Ready | One receiver per zone with now playing. Not yet heard on Dante hardware. |
+| AirPlay | Ready | Primary zone only and off by default, because it needs the same clock ports as Dante. |
+| Login, network and health | Ready | First-run password, Dante network card selection and /api/health. |
+| Dante audio on real hardware | **Not built** | Not yet tested. |
+| Dante discovery and subscriptions | **Not built** | Use Dante Controller. |
+| Tidal Connect | **Not built** | Not built. |
+| License, service restart and log download | **Not built** | Not built. |
 <!-- readme:auto:end -->
 
 ## Features
