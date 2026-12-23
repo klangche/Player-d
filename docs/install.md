@@ -29,6 +29,7 @@ so your user gets `sudo`. (If you set one, use `su -` and leave out
 
 ```sh
 sudo player-d-zone setup              # zone name, Dante name, network card, channels
+                                      # (after speakers are mapped, only the card changes)
 sudo systemctl restart player-d-zone
 sudo journalctl -u player-d-zone | grep -i password
 ```
@@ -147,7 +148,7 @@ Set these as environment variables before you run the installer.
 The values are saved in `/etc/player-d/zone.env`. The zone name, Dante
 name, channels, speakers and port are read from it on the first start
 only. Later, change the zone name in Places and the Dante name, channels
-and speakers in Settings > Zone, or run `sudo player-d-zone setup`. For
+and speakers in Settings > Zone. For
 other settings, edit the file and run `systemctl restart player-d-zone`.
 
 ## VM setup
