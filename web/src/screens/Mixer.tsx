@@ -20,6 +20,7 @@ import {
   seedMixer,
   upsertRoute,
 } from "../mixer";
+import { useStore } from "../store";
 import { MIN_DB, formatDb, stepDb } from "../volume";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -65,6 +66,7 @@ function Pager({
 }
 
 export function Mixer() {
+  const { demo } = useStore();
   const [mixer, setMixer] = useState<MixerResponse | null>(null);
   const [live, setLive] = useState<boolean | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -95,7 +97,7 @@ export function Mixer() {
       },
       (error: unknown) => {
         if (!alive) return;
-        setMixer(seedMixer());
+        if (demo) setMixer(seedMixer());
         setLive(false);
         setLoadError(messageOf(error));
       },
@@ -171,7 +173,7 @@ export function Mixer() {
 
   function connect() {
     applyRoutes((routes) =>
-      upsertRoute(routes, { input: selected.input, output: selected.output, level: -12, muted: false }),
+      upsertRoute(routes, { input: selected.input, output: selected.output, level: 0, muted: false }),
     );
   }
 
@@ -194,7 +196,9 @@ export function Mixer() {
   if (!mixer) {
     return (
       <section className="screen mixer-screen">
-        <p className="mixer-empty">Connecting to the mixer...</p>
+        <p className="mixer-empty" role="status">
+          {live === false ? `The mixer did not load: ${loadError}. Reload the page.` : "Connecting to the mixer..."}
+        </p>
       </section>
     );
   }
@@ -221,7 +225,7 @@ export function Mixer() {
     live === null
       ? "Connecting to the zone app..."
       : live === false
-        ? `Mock desk. Zone app not reachable (${loadError ?? "no answer"}). Changes stay in this browser.`
+        ? "Demo data."
         : mixer.audio.running
           ? "Audio loop running."
           : `Audio loop stopped${mixer.audio.error ? `: ${shortError(mixer.audio.error)}` : "."}`;
@@ -238,7 +242,6 @@ export function Mixer() {
     <section className="screen mixer-screen">
       <header className="mixer-head">
         <div>
-          <p className="mixer-kicker">Player-d / Dante patch field</p>
           <h1>Mixer</h1>
         </div>
         <div className="mixer-readout" aria-label="Mixer summary">
@@ -340,9 +343,8 @@ export function Mixer() {
             </div>
           </div>
           <p className="mixer-foot">
-            Click a junction, then connect it in the panel. Copper pad = routed, hollow pad = muted, small dot = open.
-            The window shows {MIXER_WINDOW} channels at a time; use the pager or the map to move through all{" "}
-            {rxChannels} × {txChannels} junctions. Each route is capped by the master level of the zone that owns its
+            Pick a junction, then connect it in the panel. Filled = routed, outlined = muted, dot = open. The window
+            shows {MIXER_WINDOW} channels at a time. A route level is added to the volume of the zone that owns its
             output.
           </p>
         </section>
@@ -419,19 +421,14 @@ export function Mixer() {
               </>
             ) : (
               <>
-                <p className="mixer-empty">No wire at this junction.</p>
+                <p className="mixer-empty">No route at this junction.</p>
                 <div className="mixer-actions">
                   <button type="button" className="mixer-btn primary wide" onClick={connect}>
-                    Connect at {formatDb(-12)}
+                    Connect at {formatDb(0)}
                   </button>
                 </div>
               </>
             )}
-            <p className="mixer-note">
-              {live === false
-                ? "Test build: this desk is mock data. The real matrix comes from /api/mixer."
-                : "Saved in the zone app. The audio loop reads the matrix on the next block."}
-            </p>
           </section>
 
           {inPages > 1 || outPages > 1 ? (
@@ -480,8 +477,7 @@ export function Mixer() {
             </div>
             {routes.length === 0 ? (
               <p className="mixer-empty">
-                No routes. Local players still feed the primary zone mixer. Dante inputs reach the outputs only through
-                this matrix.
+                No routes. Dante inputs reach the speakers only through this matrix.
               </p>
             ) : (
               <ul className="mixer-routes-list">

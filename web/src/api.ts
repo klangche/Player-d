@@ -40,6 +40,39 @@ export interface DanteMap {
   zoneName: string;
   label: string;
   layout: string;
+  /** Zero-based transmit channel on the Player-d device. */
+  output?: number | null;
+}
+
+export interface SpotifyTrack {
+  name: string;
+  /** One artist per line. */
+  artists: string;
+  album: string;
+  cover: string;
+}
+
+/** One zone's Spotify receiver, from /api/spotify. */
+export interface SpotifyZone {
+  slug: string;
+  /** The primary zone also has the AirPlay receiver, when it is on. */
+  primary?: boolean;
+  running: boolean;
+  status: string;
+  nowPlaying: SpotifyTrack | null;
+}
+
+export async function fetchAirPlay(fetcher: typeof fetch = fetch): Promise<boolean> {
+  const response = await fetcher("/api/airplay");
+  if (!response.ok) throw await failure("Load AirPlay state", response);
+  return ((await response.json()) as { running?: boolean }).running === true;
+}
+
+export async function fetchSpotify(fetcher: typeof fetch = fetch): Promise<SpotifyZone[]> {
+  const response = await fetcher("/api/spotify");
+  if (!response.ok) throw await failure("Load Spotify state", response);
+  const body = (await response.json()) as { zones?: SpotifyZone[] };
+  return body.zones ?? [];
 }
 
 export interface AuthStatus {

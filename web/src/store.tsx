@@ -1,13 +1,6 @@
-// Store for the test build (#66). The zone list is a mock, but the zone
-// levels and the active source load from the zone app (/api/levels) and
-// save to /config/levels.json. Dante speakers and the speaker → zone map
-// load from the zone app (/api/dante/*) and save to /config/dante.json.
-// Linked zones load from /api/groups and save to /config/groups.json.
-// When the zone app is not reachable, the mock seeds stay and changes
-// stay in memory.
-//
-// Volume: the zone master is the max in dB. A source or speaker level
-// stays at or below it.
+// The app state. With the zone app running, every value comes from it and
+// changes are saved there. Without it (README screenshots), the demo data
+// in mock.ts is shown and nothing is saved.
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -16,6 +9,8 @@ import {
   fetchDantePatch,
   fetchLevels,
   fetchPlaces,
+  fetchSpotify,
+  fetchAirPlay,
   fetchZoneGroups,
   mapDanteSpeaker,
   removeDanteDevice,
@@ -55,10 +50,15 @@ import {
 } from "./mock";
 import { clampDb } from "./volume";
 import { missingPlaceFields, seedPlaces } from "./places";
+import { applyPlaces, applyReceivers, groupLevel, shiftGroup } from "./live";
 
 export type AnyZone = Zone | ZoneGroup;
 
 export interface Store {
+  /** true = the zone app did not answer: demo data, nothing saved. */
+  demo: boolean;
+  /** false until the first load has finished. */
+  ready: boolean;
   zones: Zone[];
   groups: ZoneGroup[];
   devices: Device[];
@@ -91,7 +91,9 @@ export interface Store {
   allZones(): AnyZone[];
   isGroup(slug: string): boolean;
   setZone(slug: string, change: Partial<Zone>): void;
-  setGroup(slug: string, change: Partial<ZoneGroup>): void;
+  /** Moves every zone in a linked zone by the same step. */
+  setGroupLevel(slug: string, level: number): void;
+  setGroupMuted(slug: string, muted: boolean): void;
   renameZone(slug: string, name: string): Promise<string | null>;
   renameGroup(slug: string, name: string): void;
   /** Saves a place, new or edited. Building, floor, room and zone name are required. */
@@ -109,7 +111,6 @@ export interface Store {
   unlinkGroup(groupSlug: string): void;
   setSource(slug: string, kind: SourceKind, change: Partial<Zone["sources"][number]>): void;
   setSpeaker(zoneSlug: string, speakerId: string, change: Partial<Speaker>): void;
-  setSend(groupSlug: string, targetSlug: string, level: number): void;
   patchChannel(request: PatchRequest): Promise<string | null>;
   movePatch(rowId: string, zoneSlug: string): Promise<string | null>;
   removePatch(rowId: string): Promise<string | null>;
@@ -117,7 +118,6 @@ export interface Store {
   removeDevice(deviceId: string): Promise<string | null>;
   linked(slug: string): Zone[];
   zonesIn(groupSlug: string): Zone[];
-  reset(): void;
 }
 
 const StoreContext = createContext<Store | null>(null);
@@ -128,16 +128,6 @@ export function useStore(): Store {
     throw new Error("useStore needs StoreProvider");
   }
   return store;
-}
-
-/** Set a zone max and pull its sources and speakers down to it. */
-function limitToMaster(zone: Zone, master: number): Zone {
-  return {
-    ...zone,
-    master,
-    sources: zone.sources.map((source) => (source.level > master ? { ...source, level: master } : source)),
-    speakers: zone.speakers.map((speaker) => (speaker.level > master ? { ...speaker, level: master } : speaker)),
-  };
 }
 
 function messageOf(error: unknown): string {
@@ -153,11 +143,9 @@ function applyLevels(zones: Zone[], levels: LevelsState): Zone[] {
     if (!saved) {
       return zone;
     }
-    const master = clampDb(saved.master);
-    return limitToMaster(
-      {
+    return {
         ...zone,
-        master,
+        master: clampDb(saved.master),
         muted: saved.muted,
         active: SOURCE_KINDS.includes(saved.active as SourceKind) ? (saved.active as SourceKind) : zone.active,
         sources: zone.sources.map((source) => {
@@ -168,9 +156,7 @@ function applyLevels(zones: Zone[], levels: LevelsState): Zone[] {
           const level = saved.speakers?.[speaker.id];
           return level ? { ...speaker, level: clampDb(level.level), muted: level.muted } : speaker;
         }),
-      },
-      master,
-    );
+    };
   });
 }
 
@@ -215,6 +201,7 @@ function rowFromApi(map: DanteMap, zones: Zone[]): PatchRow {
     zoneSlug: zone?.slug ?? (name ? slugify(name) : ""),
     label: map.label || `Rx ${map.channel}`,
     layout: (map.layout as Layout) || "mono-lr",
+    output: map.output,
   };
 }
 
@@ -231,33 +218,12 @@ function syncSpeakers(zones: Zone[], devices: Device[], patch: PatchRow[]): Zone
           label: row.label,
           device: devices.find((item) => item.id === row.deviceId)?.name ?? row.deviceId,
           layout: row.layout,
-          level: old?.level ?? 60,
+          level: old?.level ?? 0,
           muted: old?.muted ?? false,
           signal: old?.signal ?? false,
         };
       });
     return { ...zone, speakers };
-  });
-}
-
-/** Rebuilds the zone list from the saved places, keeping speaker state. */
-function applyPlaces(places: PlaceZone[], zones: Zone[]): Zone[] {
-  const old = new Map(zones.map((zone) => [zone.slug, zone]));
-  return places.map((place) => {
-    const base = old.get(place.slug);
-    if (base) {
-      return { ...base, name: place.zone || base.name };
-    }
-    return {
-      slug: place.slug,
-      name: place.zone || place.room || place.slug,
-      master: -12,
-      muted: false,
-      active: "dante" as SourceKind,
-      sources: [{ kind: "dante" as SourceKind, level: -12, muted: false }],
-      speakers: [],
-      playing: {},
-    };
   });
 }
 
@@ -301,18 +267,21 @@ function applyLinks(zones: Zone[], links: ZoneLink[]): Zone[] {
 
 let nextId = 100;
 
-export function StoreProvider({ children }: { children: ReactNode }) {
-  const [zones, setZones] = useState<Zone[]>(seedZones);
-  const [groups, setGroups] = useState<ZoneGroup[]>(seedGroups);
-  const [devices, setDevices] = useState<Device[]>(seedDevices);
-  const [patch, setPatch] = useState<PatchRow[]>(seedPatch);
+export function StoreProvider({ demo, children }: { demo: boolean; children: ReactNode }) {
+  const [zones, setZones] = useState<Zone[]>(demo ? seedZones : []);
+  const [groups, setGroups] = useState<ZoneGroup[]>(demo ? seedGroups : []);
+  const [devices, setDevices] = useState<Device[]>(demo ? seedDevices : []);
+  const [patch, setPatch] = useState<PatchRow[]>(demo ? seedPatch : []);
+  const [ready, setReady] = useState(demo);
+  /** A level change is on its way: do not overwrite it with an older read. */
+  const levelsPending = useRef(0);
   const [danteLive, setDanteLive] = useState<boolean | null>(null);
   const [danteError, setDanteError] = useState<string | null>(null);
   const [groupsLive, setGroupsLive] = useState<boolean | null>(null);
   const [groupsError, setGroupsError] = useState<string | null>(null);
   const [levelsLive, setLevelsLive] = useState<boolean | null>(null);
   const [levelsError, setLevelsError] = useState<string | null>(null);
-  const [places, setPlaces] = useState<PlaceZone[]>(seedPlaces);
+  const [places, setPlaces] = useState<PlaceZone[]>(demo ? seedPlaces : []);
   const [plans, setPlans] = useState<FloorPlan[]>([]);
   const [placesLive, setPlacesLive] = useState<boolean | null>(null);
   const [placesError, setPlacesError] = useState<string | null>(null);
@@ -352,8 +321,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   function queueSaveLevels(nextZones: Zone[]) {
     if (levelsLive !== true) return;
     if (levelsTimer.current) clearTimeout(levelsTimer.current);
+    const change = ++levelsPending.current;
     levelsTimer.current = setTimeout(() => {
-      void saveLevels(levelsPayload(nextZones)).catch((error) => setLevelsError(messageOf(error)));
+      void saveLevels(levelsPayload(nextZones))
+        .then(() => setLevelsError(null))
+        .catch((error) => setLevelsError(messageOf(error)))
+        .finally(() => {
+          if (levelsPending.current === change) levelsPending.current = 0;
+        });
     }, 300);
   }
 
@@ -418,14 +393,40 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
+    if (demo) return;
     void (async () => {
       // The places give the zone list; levels, groups and Dante map onto it.
       await loadPlaces();
       await Promise.all([loadDante(), loadGroups(), loadLevels()]);
+      setReady(true);
     })();
     // Run once on load; the loaders read the current zones through zonesRef.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Now playing, and level changes made on other phones.
+  useEffect(() => {
+    if (demo || !ready) return;
+    let alive = true;
+    const refresh = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const [spotify, airplay, levels] = await Promise.all([fetchSpotify(), fetchAirPlay(), fetchLevels()]);
+        if (!alive) return;
+        setZones((current) =>
+          applyReceivers(levelsPending.current === 0 ? applyLevels(current, levels) : current, spotify, airplay),
+        );
+      } catch {
+        // The next tick tries again; saves report their own errors.
+      }
+    };
+    void refresh();
+    const timer = setInterval(() => void refresh(), 2000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [demo, ready]);
 
   const store = useMemo<Store>(() => {
     const updateZone = (slug: string, change: Partial<Zone>) => {
@@ -433,11 +434,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (zone.slug !== slug) {
           return zone;
         }
-        if (change.master === undefined) {
-          return { ...zone, ...change };
-        }
-        const master = clampDb(change.master);
-        return limitToMaster({ ...zone, ...change, master }, master);
+        return { ...zone, ...change, master: clampDb(change.master ?? zone.master) };
       });
       setZones(next);
       queueSaveLevels(next);
@@ -475,7 +472,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setZones((current) => syncSpeakers(current, nextDevices, nextPatch));
     };
 
+    const members = (slug: string) => zonesInGroup(zones, slug);
+
     return {
+      demo,
+      ready,
       zones,
       groups,
       devices,
@@ -496,10 +497,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       allZones: () => [...groups, ...zones],
       isGroup: (slug) => Boolean(findGroup(slug)),
       setZone: updateZone,
-      setGroup: (slug, change) => {
-        const next = groups.map((group) => (group.slug === slug ? { ...group, ...change } : group));
-        setGroups(next);
-        queueSaveGroups(next, zones);
+      setGroupLevel: (slug, level) => {
+        if (clampDb(level) === groupLevel(members(slug))) return;
+        const next = shiftGroup(zones, members(slug), level);
+        setZones(next);
+        queueSaveLevels(next);
+      },
+      setGroupMuted: (slug, muted) => {
+        const slugs = new Set(members(slug).map((zone) => zone.slug));
+        const next = zones.map((zone) => (slugs.has(zone.slug) ? { ...zone, muted } : zone));
+        setZones(next);
+        queueSaveLevels(next);
       },
       renameZone: async (slug, name) => {
         const clean = name.trim();
@@ -595,11 +603,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (groups.some((group) => group.slug === slug) || zones.some((zone) => zone.slug === slug)) {
           slug = `${slug}-${nextId++}`;
         }
-        const sends: Record<string, number> = {};
-        for (const zoneSlug of zoneSlugs) sends[zoneSlug] = -12;
         const nextGroups: ZoneGroup[] = [
           ...groups,
-          { slug, name: clean, master: -12, muted: false, active: "all", sources: [], playing: {}, sends },
+          { slug, name: clean, master: 0, muted: false, active: "all", sources: [], playing: {}, sends: {} },
         ];
         const nextZones = zones.map((zone) => (zoneSlugs.includes(zone.slug) ? { ...zone, groupSlug: slug } : zone));
         setGroups(nextGroups);
@@ -617,41 +623,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         queueSaveGroups(nextGroups, nextZones);
       },
       setSource: (slug, kind, change) => {
-        const apply = <T extends AnyZone>(item: T): T => ({
-          ...item,
-          sources: item.sources.map((source) => (source.kind === kind ? { ...source, ...change } : source)),
-        });
-        const nextZones = zones.map((zone) => (zone.slug === slug ? apply(zone) : zone));
+        const nextZones = zones.map((zone) =>
+          zone.slug !== slug
+            ? zone
+            : {
+                ...zone,
+                sources: zone.sources.map((source) => (source.kind === kind ? { ...source, ...change } : source)),
+              },
+        );
         setZones(nextZones);
         queueSaveLevels(nextZones);
-        setGroups((current) => current.map((group) => (group.slug === slug ? apply(group) : group)));
       },
       setSpeaker: (zoneSlug, speakerId, change) => {
-        const nextZones = zones.map((zone) => {
-          if (zone.slug !== zoneSlug) {
-            return zone;
-          }
-          const level = change.level === undefined ? undefined : Math.min(clampDb(change.level), zone.master);
-          return {
-            ...zone,
-            speakers: zone.speakers.map((speaker) =>
-              speaker.id === speakerId
-                ? { ...speaker, ...change, ...(level === undefined ? {} : { level }) }
-                : speaker,
-            ),
-          };
-        });
+        const nextZones = zones.map((zone) =>
+          zone.slug !== zoneSlug
+            ? zone
+            : {
+                ...zone,
+                speakers: zone.speakers.map((speaker) =>
+                  speaker.id === speakerId ? { ...speaker, ...change } : speaker,
+                ),
+              },
+        );
         setZones(nextZones);
         queueSaveLevels(nextZones);
-      },
-      setSend: (groupSlug, targetSlug, level) => {
-        const next = groups.map((group) =>
-          group.slug !== groupSlug
-            ? group
-            : { ...group, sends: { ...group.sends, [targetSlug]: clampDb(level) } },
-        );
-        setGroups(next);
-        queueSaveGroups(next, zones);
       },
       patchChannel: async (request) => {
         const reason = canPatch(patch, request, zones.length);
@@ -747,26 +742,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return null;
       },
       linked: (slug) => linkedZones(zones, slug),
-      zonesIn: (groupSlug) => zonesInGroup(zones, groupSlug),
-      reset: () => {
-        nextId = 100;
-        const nextZones = seedZones();
-        const nextGroups = seedGroups();
-        setZones(nextZones);
-        setGroups(nextGroups);
-        queueSaveLevels(nextZones);
-        if (groupsLive === true) {
-          void saveZoneGroups(groupsPayload(nextGroups, nextZones)).catch((error) => setGroupsError(messageOf(error)));
-        }
-        if (danteLive) {
-          void loadDante();
-        } else {
-          setDevices(seedDevices());
-          setPatch(seedPatch());
-        }
-      },
+      zonesIn: members,
     };
-  }, [zones, groups, devices, patch, danteLive, danteError, groupsLive, groupsError, levelsLive, levelsError, places, plans, placesLive, placesError]);
+  }, [demo, ready, zones, groups, devices, patch, danteLive, danteError, groupsLive, groupsError, levelsLive, levelsError, places, plans, placesLive, placesError]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

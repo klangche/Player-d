@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import { signIn } from "../api";
-import { Bang } from "../ui";
 
 export function Login({
   live,
@@ -18,7 +17,7 @@ export function Login({
     event.preventDefault();
     setError(null);
     if (password.length === 0) {
-      setError(live ? "Type the admin password from the log." : "Type any password in the test build.");
+      setError(live ? "Type the admin password from the log." : "Type any password to see the demo.");
       return;
     }
     if (!live) {
@@ -60,13 +59,11 @@ export function Login({
         {live ? (
           <>
             The first start makes a password and writes it once in the zone log. The first sign-in asks you to set your
-            own password.{" "}
-            <Bang reason="The first-run password is in the service log: journalctl -u player-d-zone." />
+            own password. Read it on the server with journalctl -u player-d-zone.
           </>
         ) : (
           <>
-            Test build: the zone app does not answer, so any password works and nothing is stored.{" "}
-            <Bang reason="The mock login is used only when the zone app is not reachable, as in the README screenshots." />
+            Demo: the zone app does not answer, so any password works and nothing is stored.{" "}
           </>
         )}
       </p>

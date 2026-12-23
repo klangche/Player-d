@@ -41,7 +41,7 @@ try {
   const shot = async (
     route,
     file,
-    { width, height, fullPage, scale = 1, ready = ".zone-card", mocks, element, scrollTo },
+    { width, height, fullPage, scale = 1, ready = ".zone-row", mocks, element, scrollTo },
   ) => {
     const page = await browser.newPage({
       viewport: { width, height },

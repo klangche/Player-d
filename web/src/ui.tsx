@@ -1,14 +1,6 @@
-// Shared test-build pieces: router, the ! marker, and small controls.
+// Shared pieces: router and small controls.
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { MIN_DB, formatDb, stepDb } from "./volume";
 
 export function usePath(): string {
@@ -49,102 +41,6 @@ export function Link({
     >
       {children}
     </a>
-  );
-}
-
-type Report = (reason: string) => void;
-
-const ReportContext = createContext<Report>(() => {});
-export const useReport = () => useContext(ReportContext);
-
-export function TestBuild({ children }: { children: ReactNode }) {
-  const [reason, setReason] = useState<string | null>(null);
-  const [banner, setBanner] = useState(true);
-  const report = useCallback((next: string) => setReason(next), []);
-
-  return (
-    <ReportContext.Provider value={report}>
-      {banner ? (
-        <div className="banner">
-          <span className="bang" aria-hidden>
-            !
-          </span>
-          <p>
-            <strong>Test build.</strong> Places, levels, the active source, the Dante map and linked zones save in the
-            zone app; speakers, sources and now playing are mock data. A{" "}
-            <span className="bang bang-inline" aria-hidden>
-              !
-            </span>{" "}
-            marks something that is not built. Click it to see what is missing.
-          </p>
-          <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setBanner(false)}>
-            ×
-          </button>
-        </div>
-      ) : null}
-
-      {children}
-
-      {reason ? (
-        <div className="modal-backdrop" onClick={() => setReason(null)}>
-          <div className="modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
-            <h2>
-              <span className="bang" aria-hidden>
-                !
-              </span>{" "}
-              Not built yet
-            </h2>
-            <p>{reason}</p>
-            <button type="button" className="button primary" onClick={() => setReason(null)}>
-              Close
-            </button>
-          </div>
-        </div>
-      ) : null}
-    </ReportContext.Provider>
-  );
-}
-
-export function NotYet({
-  reason,
-  children,
-  className = "",
-  label,
-}: {
-  reason: string;
-  children: ReactNode;
-  className?: string;
-  label?: string;
-}) {
-  const report = useReport();
-  return (
-    <button
-      type="button"
-      className={`notyet ${className}`.trim()}
-      title={reason}
-      aria-label={`${label ?? "Action"}: not built yet. ${reason}`}
-      onClick={() => report(reason)}
-    >
-      {children}
-      <span className="bang" aria-hidden>
-        !
-      </span>
-    </button>
-  );
-}
-
-export function Bang({ reason }: { reason: string }) {
-  const report = useReport();
-  return (
-    <button
-      type="button"
-      className="bang bang-button"
-      title={reason}
-      aria-label={`Not built yet: ${reason}`}
-      onClick={() => report(reason)}
-    >
-      !
-    </button>
   );
 }
 
@@ -208,57 +104,25 @@ export function LevelSlider({
   );
 }
 
-export function Art({
-  hue,
-  size = "small",
-  children,
-}: {
-  hue: number;
-  size?: "small" | "large";
-  children?: ReactNode;
-}) {
-  return (
-    <div
-      className={`art art-${size}`.trim()}
-      style={{ background: `linear-gradient(135deg, hsl(${hue} 55% 62%), hsl(${(hue + 60) % 360} 50% 40%))` }}
-      aria-hidden
-    >
-      {children}
-    </div>
-  );
-}
-
-export function Toggle({
-  checked,
+export function MuteButton({
+  muted,
   onChange,
   label,
 }: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
+  muted: boolean;
+  onChange: (muted: boolean) => void;
   label: string;
 }) {
   return (
     <button
       type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      className={`toggle ${checked ? "on" : ""}`}
-      onClick={() => onChange(!checked)}
+      className={`mute ${muted ? "on" : ""}`.trim()}
+      aria-pressed={muted}
+      aria-label={`Mute ${label}`}
+      onClick={() => onChange(!muted)}
     >
-      <span />
+      {muted ? "Muted" : "Mute"}
     </button>
-  );
-}
-
-/** Three bars that move while a zone plays. */
-export function Playing({ label }: { label: string }) {
-  return (
-    <span className="eq" role="img" aria-label={label}>
-      <span />
-      <span />
-      <span />
-    </span>
   );
 }
 

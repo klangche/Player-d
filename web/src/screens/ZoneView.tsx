@@ -1,283 +1,219 @@
 import { useState } from "react";
-import { LAYOUT_LABEL, SOURCE_LABEL, type SourceKind, type Zone } from "../mock";
+import { groupLevel, groupMuted, txLabel, zoneStatus } from "../live";
+import { LAYOUT_LABEL, SOURCE_LABEL, type Zone, type ZoneGroup } from "../mock";
 import { placeComplete } from "../places";
-import { useStore, type AnyZone } from "../store";
-import { Spectrum } from "../Spectrum";
-import { MIN_DB } from "../volume";
-import { Art, Bang, Link, LevelSlider, NotYet, Toggle, useReport } from "../ui";
+import { useStore } from "../store";
+import { LevelSlider, Link, MuteButton } from "../ui";
 
-const SOURCE_REASON: Partial<Record<SourceKind, string>> = {
-  spotify: "The Spotify Connect receiver is not built yet (step 5).",
-  airplay: "The AirPlay receiver is not built yet (step 6).",
-  tidal: "The Tidal Connect receiver is not built yet (step 7).",
-  dante: "Live Dante input is not built yet (step 3).",
-  all: "The linked-zones source is not built yet (step 10).",
-};
-
-function SourceChips({ kind, sources, active, onPick }: {
-  kind: string;
-  sources: AnyZone["sources"];
-  active: SourceKind;
-  onPick: (kind: SourceKind) => void;
+function RenameRow({ current, label, onRename }: {
+  current: string;
+  label: string;
+  onRename: (name: string) => Promise<string | null>;
 }) {
-  const report = useReport();
-  const connected = new Set(sources.map((s) => s.kind));
+  const [name, setName] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
   return (
-    <div className="chips">
-      {(Object.keys(SOURCE_LABEL) as SourceKind[]).map((source) => {
-        if (source === "all" && kind === "all-zones") return null;
-        const enabled = connected.has(source);
-        const isActive = active === source;
-        const reason = SOURCE_REASON[source] ?? "This source is not built yet.";
-        return (
-          <button
-            key={source}
-            type="button"
-            className={`chip ${isActive ? "active" : ""} ${enabled ? "" : "off"}`.trim()}
-            title={enabled ? undefined : reason}
-            onClick={() => (enabled ? onPick(source) : report(reason))}
-          >
-            {SOURCE_LABEL[source]}
-            {!enabled ? <span className="bang" aria-hidden>!</span> : null}
-          </button>
-        );
-      })}
-    </div>
+    <>
+      <form
+        className="link-row"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const error = await onRename(name);
+          setMessage(error ?? "Renamed.");
+          if (!error) setName("");
+        }}
+      >
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={current} aria-label={label} />
+        <button type="submit" className="button" disabled={!name.trim()}>
+          Rename
+        </button>
+      </form>
+      {message ? <p className="hint" role="status">{message}</p> : null}
+    </>
   );
 }
 
-function MixerRows({ zone, slug }: { zone: Zone; slug: string }) {
-  const store = useStore();
-  if (zone.sources.length === 0) return <p className="hint">No sources in this zone yet.</p>;
+function Head({ name, muted, onMute }: { name: string; muted: boolean; onMute: (muted: boolean) => void }) {
   return (
-    <div className="rows">
-      {zone.sources.map((source) => (
-        <div className="row" key={source.kind}>
-          <span className="row-name">{SOURCE_LABEL[source.kind]}</span>
-          <LevelSlider
-            label={`${SOURCE_LABEL[source.kind]} level in ${zone.name}`}
-            value={source.level}
-            muted={source.muted}
-            onChange={(level) => store.setSource(slug, source.kind, { level, muted: false })}
-          />
-          <Toggle
-            label={`Mute ${SOURCE_LABEL[source.kind]} in ${zone.name}`}
-            checked={source.muted}
-            onChange={(muted) => store.setSource(slug, source.kind, { muted })}
-          />
-        </div>
-      ))}
-    </div>
+    <header className="screen-head">
+      <Link to="/" className="icon-btn" aria-label="Back to zones">
+        ‹
+      </Link>
+      <h1>{name}</h1>
+      <MuteButton label={name} muted={muted} onChange={onMute} />
+    </header>
   );
 }
 
-function SpeakerRows({ zone }: { zone: Zone }) {
+function ZoneDetail({ zone }: { zone: Zone }) {
   const store = useStore();
-  if (zone.speakers.length === 0) {
-    return (
-      <p className="hint">
-        No Dante speakers mapped. Open <Link to="/setup/dante">Setup · Dante manager</Link> and map a speaker.
-      </p>
-    );
-  }
+  const place = store.place(zone.slug);
+  const track = zone.playing.spotify ?? zone.playing[zone.active];
+  const sources = zone.sources.filter((source) => source.kind === "spotify" || (source.kind === "airplay" && (store.demo || zone.airplay)));
+
   return (
-    <div className="rows">
-      {zone.speakers.map((speaker) => (
-        <div className="row" key={speaker.id}>
-          <span className="row-name">
-            <span className={`signal ${speaker.signal && !speaker.muted ? "live" : ""}`} />
-            <span className="row-text">
-              {speaker.label}
+    <section className="screen zone-view">
+      <Head name={zone.name} muted={zone.muted} onMute={(muted) => store.setZone(zone.slug, { muted })} />
+      <LevelSlider
+        steppers
+        label={`${zone.name} volume`}
+        value={zone.master}
+        muted={zone.muted}
+        onChange={(master) => store.setZone(zone.slug, { master, muted: false })}
+      />
+
+      <div className="zone-columns">
+        <div>
+          <h2 className="section-title">Now playing</h2>
+          <div className="list now-playing">
+            {track?.cover ? <img src={track.cover} alt="" width={64} height={64} /> : null}
+            <p>
+              <strong>{track ? track.title : "Nothing playing"}</strong>
               <small>
-                {speaker.device} (Dante speaker) · {LAYOUT_LABEL[speaker.layout]}
+                {track
+                  ? `${track.artist} · ${track.album}`
+                  : zone.spotify?.running === false
+                    ? "Spotify is not running for this zone. Check the service log."
+                    : `In the Spotify app, choose the device “${zone.name}”.`}
               </small>
-            </span>
-          </span>
-          <LevelSlider
-            label={`${speaker.label} level in ${zone.name}`}
-            value={speaker.level}
-            muted={speaker.muted}
-            onChange={(level) => store.setSpeaker(zone.slug, speaker.id, { level, muted: false })}
-          />
-          <Toggle
-            label={`Mute ${speaker.label}`}
-            checked={speaker.muted}
-            onChange={(muted) => store.setSpeaker(zone.slug, speaker.id, { muted })}
-          />
+            </p>
+          </div>
+
+          <h2 className="section-title">Source levels</h2>
+          <ul className="list">
+            {sources.map((source) => (
+              <li className="level-row" key={source.kind}>
+                <span>{SOURCE_LABEL[source.kind]}</span>
+                <LevelSlider
+                  label={`${SOURCE_LABEL[source.kind]} level in ${zone.name}`}
+                  value={source.level}
+                  muted={source.muted}
+                  onChange={(level) => store.setSource(zone.slug, source.kind, { level, muted: false })}
+                />
+                <MuteButton
+                  label={`${SOURCE_LABEL[source.kind]} in ${zone.name}`}
+                  muted={source.muted}
+                  onChange={(muted) => store.setSource(zone.slug, source.kind, { muted })}
+                />
+              </li>
+            ))}
+          </ul>
+          <p className="hint">
+            Dante inputs are routed in the <Link to="/mixer">Mixer</Link>.
+          </p>
         </div>
-      ))}
-    </div>
+
+        <div>
+          <h2 className="section-title">Speakers</h2>
+          {zone.speakers.length === 0 ? (
+            <p className="hint">
+              No speakers mapped. <Link to="/setup/dante">Map a Dante speaker</Link> to this zone.
+            </p>
+          ) : (
+            <ul className="list">
+              {zone.speakers.map((speaker) => (
+                <li className="level-row" key={speaker.id}>
+                  <span>
+                    {speaker.label}
+                    <small>
+                      {speaker.device} · {LAYOUT_LABEL[speaker.layout]}
+                      {store.demo ? "" : ` · ${txLabel(store.patch.find((row) => row.id === speaker.patchId)?.output, speaker.layout === "stereo")}`}
+                    </small>
+                  </span>
+                  <LevelSlider
+                    label={`${speaker.label} level in ${zone.name}`}
+                    value={speaker.level}
+                    muted={speaker.muted}
+                    onChange={(level) => store.setSpeaker(zone.slug, speaker.id, { level, muted: false })}
+                  />
+                  <MuteButton
+                    label={speaker.label}
+                    muted={speaker.muted}
+                    onChange={(muted) => store.setSpeaker(zone.slug, speaker.id, { muted })}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h2 className="section-title">Zone</h2>
+          <RenameRow current={zone.name} label="New zone name" onRename={(name) => store.renameZone(zone.slug, name)} />
+          <p className="hint">
+            {place && placeComplete(place) ? `${place.building} · ${place.floor} · ${place.room}. ` : "No location set. "}
+            <Link to="/places">Edit in Places</Link>
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function GroupDetail({ group }: { group: ZoneGroup }) {
+  const store = useStore();
+  const members = store.zonesIn(group.slug);
+  const muted = groupMuted(members);
+
+  return (
+    <section className="screen zone-view">
+      <Head name={group.name} muted={muted} onMute={(next) => store.setGroupMuted(group.slug, next)} />
+      <LevelSlider
+        steppers
+        label={`${group.name} volume`}
+        value={groupLevel(members)}
+        muted={muted}
+        onChange={(level) => store.setGroupLevel(group.slug, level)}
+      />
+      <p className="hint">Moves every zone below by the same step.</p>
+
+      <h2 className="section-title">Zones</h2>
+      <ul className="list">
+        {members.map((zone) => (
+          <li className="zone-row" key={zone.slug}>
+            <Link to={`/z/${zone.slug}`} className="zone-name">
+              <strong>{zone.name}</strong>
+              <small>{zoneStatus(zone)}</small>
+            </Link>
+            <LevelSlider
+              label={`${zone.name} volume`}
+              value={zone.master}
+              muted={zone.muted}
+              onChange={(master) => store.setZone(zone.slug, { master, muted: false })}
+            />
+            <MuteButton label={zone.name} muted={zone.muted} onChange={(next) => store.setZone(zone.slug, { muted: next })} />
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="section-title">Linked zone</h2>
+      <RenameRow
+        current={group.name}
+        label="New linked zone name"
+        onRename={async (name) => {
+          store.renameGroup(group.slug, name);
+          return null;
+        }}
+      />
+      {group.slug !== "all-zones" ? (
+        <p className="hint">
+          <Link to="/" className="button danger" onClick={() => store.unlinkGroup(group.slug)}>
+            Unlink zones
+          </Link>
+        </p>
+      ) : null}
+    </section>
   );
 }
 
 export function ZoneView({ slug }: { slug: string }) {
   const store = useStore();
-  const zone = store.zone(slug);
   const group = store.group(slug);
-  const [newName, setNewName] = useState("");
-  const [renameMsg, setRenameMsg] = useState<string | null>(null);
-
-  const item: AnyZone | undefined = group ?? zone;
-  if (!item) {
-    return (
-      <section className="screen">
-        <p>Zone not found.</p>
-        <Link to="/">Back to zones</Link>
-      </section>
-    );
-  }
-
-  const now = item.playing[item.active];
-  const playing = group
-    ? Object.values(group.sends).some((level) => level > MIN_DB)
-    : Boolean(now);
-  const memberZones = group ? store.zonesIn(group.slug) : [];
-  const linked = zone ? store.linked(zone.slug) : [];
-  const place = zone ? store.place(zone.slug) : undefined;
-
-  const setMaster = (level: number) =>
-    group ? store.setGroup(group.slug, { master: level, muted: false }) : store.setZone(zone!.slug, { master: level, muted: false });
-  const setMuted = (muted: boolean) =>
-    group ? store.setGroup(group.slug, { muted }) : store.setZone(zone!.slug, { muted });
-
+  const zone = store.zone(slug);
+  if (group) return <GroupDetail group={group} />;
+  if (zone) return <ZoneDetail zone={zone} />;
   return (
-    <section className="screen zone-view">
-      <header className="screen-head">
-        <Link to="/" className="icon-btn" aria-label="Back to zones">
-          ‹
-        </Link>
-        <h1>{item.name}</h1>
-        <Bang reason={group ? "Linked zones play in every zone of the group. Real sync needs the mixer (step 10)." : "Zone name and Dante map live in the app. Rename below; map speakers in Setup."} />
-      </header>
-
-      {place && placeComplete(place) ? (
-        <p className="hint">
-          {place.building} · {place.floor} · {place.room} · <Link to="/places">Places</Link>
-        </p>
-      ) : null}
-
-      <div className="now-playing">
-        {now ? (
-          <div className="spectrum-wrap">
-            <Spectrum hue={now.hue} seed={`${now.title}${now.album}`} playing={!item.muted} />
-            <Bang reason="The spectrum is a mock drawing. It is not the real audio signal; real metering comes with playback (steps 3 and 5 to 7)." />
-          </div>
-        ) : (
-          <Art hue={200} size="large" />
-        )}
-        <div>
-          <h2>{now ? now.title : "Nothing playing"}</h2>
-          <p>{now ? `${now.artist} · ${now.album}` : "Pick a source below."}</p>
-          {now ? <p className="via">via {SOURCE_LABEL[item.active]} on "{item.name}"</p> : null}
-          {group ? (
-            <p className="hint">
-              Linked zones: {memberZones.map((z) => z.name).join(", ") || "none"}. Each zone still works alone.
-            </p>
-          ) : linked.length > 0 ? (
-            <p className="hint">
-              Linked to "{store.group(zone!.groupSlug!)?.name}" with: {linked.map((z) => z.name).join(", ")}
-            </p>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="transport">
-        <NotYet reason="Play and pause need a receiver and the mixer (steps 3 and 5 to 7)." className="play" label="Play">
-          ▶
-        </NotYet>
-      </div>
-
-      <div className="master">
-        <LevelSlider
-          steppers
-          label={`${item.name} max level`}
-          value={item.master}
-          muted={item.muted}
-          onChange={setMaster}
-        />
-        <Toggle label={`${item.name} mute`} checked={item.muted} onChange={setMuted} />
-      </div>
-      <p className="hint">
-        {group
-          ? "This is the linked zone max. Each zone in it still has its own max."
-          : "Max limits every source and speaker in this zone."}
-      </p>
-
-      <h2 className="section-title">Source</h2>
-      <SourceChips
-        kind={item.slug}
-        sources={item.sources}
-        active={item.active}
-        onPick={(kind) => (group ? store.setGroup(group.slug, { active: kind }) : store.setZone(zone!.slug, { active: kind }))}
-      />
-
-      {group ? (
-        <>
-          <h2 className="section-title">Mixer — level per zone</h2>
-          <div className="rows">
-            {memberZones.map((target) => {
-              const level = group.sends[target.slug] ?? MIN_DB;
-              return (
-                <div className="row" key={target.slug}>
-                  <span className="row-name">{target.name}</span>
-                  <LevelSlider
-                    label={`${item.name} level to ${target.name}`}
-                    value={level}
-                    onChange={(next) => store.setSend(group.slug, target.slug, next)}
-                  />
-                </div>
-              );
-            })}
-          </div>
-          <p className="hint">Each zone in the linked zone has its own level here.</p>
-
-          <h2 className="section-title">Speakers</h2>
-          <p className="hint">The linked zone sends to the speakers of its zones.</p>
-
-          <h2 className="section-title">Linked zone name</h2>
-          <div className="link-row">
-            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={item.name} aria-label="New linked zone name" />
-            <button
-              type="button"
-              className="button"
-              disabled={!newName.trim()}
-              onClick={() => { store.renameGroup(group.slug, newName); setNewName(""); }}
-            >
-              Rename
-            </button>
-            <button type="button" className="button danger" onClick={() => store.unlinkGroup(group.slug)}>
-              Unlink zones
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <h2 className="section-title">Mixer</h2>
-          <MixerRows zone={zone!} slug={zone!.slug} />
-          <h2 className="section-title">Speakers (Dante)</h2>
-          <SpeakerRows zone={zone!} />
-          <h2 className="section-title">Zone name</h2>
-          <div className="link-row">
-            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={zone!.name} aria-label="New zone name" />
-            <button
-              type="button"
-              className="button"
-              disabled={!newName.trim()}
-              onClick={async () => {
-                const error = await store.renameZone(zone!.slug, newName);
-                setRenameMsg(error ?? "Zone renamed.");
-                if (!error) setNewName("");
-              }}
-            >
-              Rename zone
-            </button>
-          </div>
-          <p className="hint">
-            {renameMsg ?? "Move this zone to another linked group in Zones, or unlink there."} Building, floor, room and the
-            room map are set in <Link to="/places">Places</Link>.
-          </p>
-        </>
-      )}
+    <section className="screen">
+      <p>Zone not found.</p>
+      <Link to="/">Back to zones</Link>
     </section>
   );
 }

@@ -1,71 +1,14 @@
 [
-  {
-    "name": "Zones list and zone view",
-    "state": "works",
-    "note": "The zone list and names come from the places in the zone app when it answers; speakers, sources and now playing are mock data."
-  },
-  {
-    "name": "Buildings, floors, rooms and zones",
-    "state": "works",
-    "note": "Building, floor, room and zone name are required for every new or edited zone. Saved in /var/lib/player-d/places.json in the zone app."
-  },
-  {
-    "name": "Room maps, floor plans and room layout",
-    "state": "works",
-    "note": "Room maps and floor plans (PNG, JPG or WebP, up to 5 MB) save in /var/lib/player-d/maps. Linked zones sit next to each other with no gap in the chosen direction (north, south, east or west); other rooms wrap side by side or underneath."
-  },
-  {
-    "name": "Max, source, speaker levels in dB",
-    "state": "works",
-    "note": "Saved in /config/levels.json in the zone app, with the active source. Every zone's master, mute and levels feed the audio mixer; the primary zone falls back to mixer.json. Zone max limits sources and speakers."
-  },
-  {
-    "name": "Dante Rx patch table and rules",
-    "state": "works",
-    "note": "Maps Dante speaker channels to zones. Saved in /config/dante.json in the zone app; nothing is sent to a device yet."
-  },
-  {
-    "name": "Dante matrix mixer (256 x 256)",
-    "state": "works",
-    "note": "Any Dante input channel (RX) routes to any speaker output channel (TX) with a level and mute. One app and one Inferno device run every zone: speaker channels are allocated to zones in place order and each route is capped by the master level of the zone that owns its output. Saved in /config/mixer.json and read by the audio loop. Local Spotify and AirPlay receivers feed the primary zone only. Subscriptions to real Dante devices are not sent yet."
-  },
-  {
-    "name": "Zone structure editing",
-    "state": "works",
-    "note": "Name, Dante name, channels and speakers are saved in /config/zone.json. The zone env file holds the Dante name and IP; the GUI holds the rest."
-  },
-  {
-    "name": "Dante NIC selection",
-    "state": "works",
-    "note": "Settings > Network lists the host network interfaces with name and IPv4 address. Pick the Dante NIC. If only one interface is found, a hint says to add a second network card in Proxmox. Saved in /var/lib/player-d/dante-nic; restart the zone service to apply. Not checked on a Proxmox VM with two network cards."
-  },
-  {
-    "name": "Zone groups (linked zones)",
-    "state": "works",
-    "note": "Any zones can link into a named combined zone. Saved in /config/groups.json in the zone app."
-  },
-  { "name": "Real health and version", "state": "works", "note": "Read from zone at /api/health. Health needs no login, so a monitor can check it." },
-  {
-    "name": "Login and first-run password",
-    "state": "works",
-    "note": "The first start makes a password and writes it once in the log. The hash and the sessions are in /config/auth.json. Every /api call needs a session."
-  },
-  {
-    "name": "Dante discovery and pairing",
-    "state": "missing",
-    "note": "Step 3 (zone) and step 8 (controller)."
-  },
-  { "name": "Audio playback and transport", "state": "missing", "note": "Steps 3 and 5 to 7." },
-  {
-    "name": "Round spectrum",
-    "state": "missing",
-    "note": "Drawn in the browser; not the real audio signal."
-  },
-  {
-    "name": "Spotify, AirPlay, Tidal receivers",
-    "state": "missing",
-    "note": "Steps 5 to 7."
-  },
-  { "name": "License import", "state": "missing", "note": "Step 11." },
-  { "name": "Service restart and logs", "state": "missing", "note": "Step 11." }
+  {"name": "Zones and zone view", "state": "works", "note": "Zones, volume, source and speaker levels from the zone app. Demo data only when the app does not answer."},
+  {"name": "Linked zones", "state": "works", "note": "One volume and mute for several zones; each keeps its balance and still works alone."},
+  {"name": "Buildings, floors, rooms and maps", "state": "works", "note": "Set in Places, with room maps and floor plans."},
+  {"name": "Dante speaker map", "state": "works", "note": "Maps speaker channels to zones and shows the transmit channel to subscribe in Dante Controller."},
+  {"name": "Dante matrix mixer", "state": "works", "note": "Any Dante input to any speaker output, with level and mute."},
+  {"name": "Spotify Connect per zone", "state": "works", "note": "One receiver per zone with now playing. Not yet heard on Dante hardware."},
+  {"name": "AirPlay", "state": "works", "note": "Primary zone only and off by default, because it needs the same clock ports as Dante."},
+  {"name": "Login, network and health", "state": "works", "note": "First-run password, Dante network card selection and /api/health."},
+  {"name": "Dante audio on real hardware", "state": "missing", "note": "Not yet tested."},
+  {"name": "Dante discovery and subscriptions", "state": "missing", "note": "Use Dante Controller."},
+  {"name": "Tidal Connect", "state": "missing", "note": "Not built."},
+  {"name": "License, service restart and log download", "state": "missing", "note": "Not built."}
 ]
