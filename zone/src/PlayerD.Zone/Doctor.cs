@@ -29,7 +29,7 @@ public static class Doctor
             CheckInfernoDevice(),
             CheckPtpClock(root),
             CheckMulticast(string.IsNullOrWhiteSpace(nic) ? "eth0" : nic.Trim()),
-            CheckPortFree(AirplayPort),
+            CheckPort(AirplayPort, HasProcess("avahi-daemon", Path.Combine(root, "proc"))),
             CheckCapabilities(root),
         };
 
@@ -119,7 +119,8 @@ public static class Doctor
         }
     }
 
-    private static DoctorCheck CheckPortFree(int port)
+    /// <summary>The mDNS port is free, or held by avahi, which shares it.</summary>
+    public static DoctorCheck CheckPort(int port, bool avahiRuns)
     {
         try
         {
@@ -129,7 +130,9 @@ public static class Doctor
         }
         catch (SocketException ex)
         {
-            return new DoctorCheck($"Port {port}", false, $"in use ({ex.SocketErrorCode})");
+            return avahiRuns && ex.SocketErrorCode == SocketError.AddressAlreadyInUse
+                ? new DoctorCheck($"Port {port}", true, "used by avahi-daemon (expected)")
+                : new DoctorCheck($"Port {port}", false, $"in use ({ex.SocketErrorCode})");
         }
     }
 

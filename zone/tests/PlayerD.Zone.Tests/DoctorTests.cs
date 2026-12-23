@@ -110,4 +110,19 @@ public class DoctorTests
             Directory.Delete(root, true);
         }
     }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void A_port_in_use_passes_only_when_avahi_holds_it(bool avahiRuns, bool passes)
+    {
+        using var holder = new System.Net.Sockets.Socket(
+            System.Net.Sockets.AddressFamily.InterNetwork,
+            System.Net.Sockets.SocketType.Dgram,
+            System.Net.Sockets.ProtocolType.Udp);
+        holder.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Any, 0));
+        var port = ((System.Net.IPEndPoint)holder.LocalEndPoint!).Port;
+
+        Assert.Equal(passes, Doctor.CheckPort(port, avahiRuns).Passed);
+    }
 }
