@@ -12,7 +12,7 @@ public sealed record MixerLevel
 /// <summary>
 /// One crosspoint in the Dante matrix: a Dante input channel (RX) feeds
 /// one speaker output channel (TX). Channels are 1-based, 1..256. The
-/// level is an attenuation in dB; the zone max caps the applied gain.
+/// level is an attenuation in dB, added to the zone volume.
 /// </summary>
 public sealed record MixerRoute
 {
@@ -34,15 +34,15 @@ public sealed record MixerState
 
     public static Dictionary<string, MixerLevel> DefaultSources() => new()
     {
-        ["dante"] = new MixerLevel { Level = -12 },
-        ["spotify"] = new MixerLevel { Level = -18 },
-        ["airplay"] = new MixerLevel { Level = -18 },
-        ["tidal"] = new MixerLevel { Level = -18 },
-        ["all"] = new MixerLevel { Level = -18 },
+        ["dante"] = new MixerLevel { Level = 0 },
+        ["spotify"] = new MixerLevel { Level = 0 },
+        ["airplay"] = new MixerLevel { Level = 0 },
+        ["tidal"] = new MixerLevel { Level = 0 },
+        ["all"] = new MixerLevel { Level = 0 },
     };
 
     public MixerLevel Source(string kind) =>
-        Sources.TryGetValue(kind, out var level) ? level : new MixerLevel { Level = -18 };
+        Sources.TryGetValue(kind, out var level) ? level : new MixerLevel { Level = 0 };
 
     public MixerLevel Speaker(string id) =>
         Speakers.TryGetValue(id, out var level) ? level : new MixerLevel { Level = 0 };
