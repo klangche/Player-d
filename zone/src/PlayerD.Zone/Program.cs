@@ -64,10 +64,7 @@ var auth = new AuthStore(
     string.Equals(builder.Configuration["PLAYERD_RESET_PASSWORD"], "true", StringComparison.OrdinalIgnoreCase));
 
 // Spotify Connect receiver state (now playing from librespot).
-var spotifyStore = new SpotifyStore();
-
-// AirPlay receiver state.
-var airplayStore = new AirplayStore();
+var spotifyZones = new SpotifyZones();
 
 // Dante stream sizes. Inputs are the sources into the zone; the speaker
 // outputs come from the zone channel count.
@@ -94,19 +91,17 @@ Func<SiteLayout> currentLayout = () =>
         inputs,
         sampleRate);
 
-// Spotify Connect receiver: librespot writes PCM to a FIFO.
-var spotifyFifo = builder.Configuration["PLAYERD_SPOTIFY_FIFO"] ?? "/tmp/spotify.fifo";
-var spotify = new SpotifyAudio(spotifyFifo, sampleRate, zoneStore.Current.Name, app.Logger);
+// Local receivers: a Spotify Connect device per zone, and AirPlay on request.
+var pipeDir = builder.Configuration["PLAYERD_PIPE_DIR"] ?? "/tmp";
+var receivers = new Receivers(
+    pipeDir,
+    sampleRate,
+    builder.Configuration["PLAYERD_AIRPLAY"] == "1",
+    app.Logger);
 
-// AirPlay receiver: shairport-sync writes PCM to a FIFO.
-var airplayFifo = builder.Configuration["PLAYERD_AIRPLAY_FIFO"] ?? "/tmp/airplay.fifo";
-var airplay = new AirplayAudio(airplayFifo, sampleRate, zoneStore.Current.Name, app.Logger);
-
-var mixer = new MixerEngine(mixerStore, levelsStore, currentLayout, app.Logger, spotify, airplay);
+var mixer = new MixerEngine(mixerStore, levelsStore, currentLayout, app.Logger, receivers);
 mixer.Start();
-spotify.Start();
-airplay.Start();
-app.Lifetime.ApplicationStopping.Register(() => { airplay.Stop(); spotify.Stop(); mixer.Stop(); });
+app.Lifetime.ApplicationStopping.Register(() => { mixer.Stop(); receivers.Dispose(); });
 
 var version = app.Configuration["PLAYERD_VERSION"] ?? "dev";
 
@@ -174,6 +169,10 @@ app.MapPost("/api/auth/logout", (HttpContext context) =>
 
 app.MapPost("/api/auth/logout-all", (HttpContext context) =>
 {
+    if (!auth.IsValidSession(context.Request.Cookies[AuthStore.CookieName]))
+    {
+        return Results.Json(new { error = "Sign in first." }, statusCode: 401);
+    }
     auth.RevokeAll();
     context.Response.Cookies.Delete(AuthStore.CookieName, new CookieOptions { Path = "/" });
     return Results.Ok(new { signedOut = true, all = true });
@@ -185,7 +184,11 @@ app.Use(async (context, next) =>
     var path = context.Request.Path;
     var open = !path.StartsWithSegments("/api")
         || path.StartsWithSegments("/api/auth")
-        || path.StartsWithSegments("/api/health");
+        || path.StartsWithSegments("/api/health")
+        // librespot's event script runs on this machine and has no session.
+        || (path == "/api/spotify/event"
+            && context.Connection.RemoteIpAddress is { } remote
+            && System.Net.IPAddress.IsLoopback(remote));
     if (open)
     {
         await next();
@@ -196,6 +199,14 @@ app.Use(async (context, next) =>
     {
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
         await context.Response.WriteAsJsonAsync(new { error = "Sign in first." });
+        return;
+    }
+
+    // The first-run password only opens the change-password call.
+    if (auth.MustChange)
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(new { error = "Change the password first." });
         return;
     }
 
@@ -371,19 +382,38 @@ app.MapPut("/api/levels", (LevelsState state) =>
 
 // ---- Spotify Connect endpoints ----
 
-// GET /api/spotify – receiver status and now playing.
-app.MapGet("/api/spotify", () => Results.Ok(new
+// GET /api/spotify – receiver status and now playing: the primary zone at
+// the top, every zone under "zones".
+app.MapGet("/api/spotify", () =>
 {
-    running = spotify.Running,
-    status = spotifyStore.Status,
-    nowPlaying = spotifyStore.NowPlaying,
-}));
+    var zones = currentLayout().Zones.Select(zone => new
+    {
+        slug = zone.Slug,
+        name = zone.Name,
+        primary = zone.Primary,
+        running = receivers.Spotify(zone.Slug)?.Running ?? false,
+        status = spotifyZones.For(zone.Slug).Status,
+        nowPlaying = spotifyZones.For(zone.Slug).NowPlaying,
+    }).ToList();
+    var first = zones.FirstOrDefault(zone => zone.primary) ?? zones.FirstOrDefault();
+    return Results.Ok(new
+    {
+        running = first?.running ?? false,
+        status = first?.status ?? "stopped",
+        nowPlaying = first?.nowPlaying,
+        zones,
+    });
+});
 
 // POST /api/spotify/event – called by librespot's --onevent script.
 app.MapPost("/api/spotify/event", (Dictionary<string, string> fields) =>
 {
-    var eventName = fields.GetValueOrDefault("event", "");
-    spotifyStore.ApplyEvent(eventName, fields);
+    var slug = fields.GetValueOrDefault("zone", "");
+    if (!currentLayout().Zones.Any(zone => zone.Slug == slug))
+    {
+        return Results.BadRequest(new { error = "Unknown zone." });
+    }
+    spotifyZones.For(slug).ApplyEvent(fields.GetValueOrDefault("event", ""), fields);
     return Results.Ok(new { ok = true });
 });
 
@@ -392,13 +422,8 @@ app.MapPost("/api/spotify/event", (Dictionary<string, string> fields) =>
 // GET /api/airplay – receiver status.
 app.MapGet("/api/airplay", () =>
 {
-    // Keep the in-memory store in sync with the receiver process.
-    airplayStore.SetStatus(airplay.Running ? "running" : "stopped");
-    return Results.Ok(new
-    {
-        running = airplay.Running,
-        status = airplayStore.Status,
-    });
+    var running = receivers.AirPlay?.Running ?? false;
+    return Results.Ok(new { running, status = running ? "running" : "stopped" });
 });
 
 // ---- Linked zones (combined zones) endpoints ----

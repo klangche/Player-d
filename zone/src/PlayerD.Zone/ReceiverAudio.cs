@@ -1,36 +1,37 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace PlayerD.Zone;
 
 /// <summary>
-/// Runs librespot as a Spotify Connect receiver and feeds its PCM into
-/// the zone mixer. librespot writes stereo 16-bit 44.1 kHz samples to a
-/// named pipe; this class reads them and resamples to the zone rate.
+/// One receiver (librespot or shairport-sync) for one zone. The receiver
+/// writes stereo 16-bit 44.1 kHz samples to a named pipe (the default of
+/// both); this class reads them at playback speed and resamples them to the
+/// zone rate.
 /// </summary>
-public sealed class SpotifyAudio : IDisposable
+public sealed class ReceiverAudio : IDisposable
 {
-    private const int SpotifyRate = 44100;
-    // A quarter second. librespot's pipe has no clock of its own: it runs
-    // as fast as the pipe is read, so playback has to set the pace.
-    private const int MaxBufferedFrames = SpotifyRate / 4;
+    private const int SourceRate = 44100;
+    // A quarter second. A pipe has no clock of its own: the receiver runs as
+    // fast as the pipe is read, so playback has to set the pace.
+    private const int MaxBufferedFrames = SourceRate / 4;
 
     private readonly string _fifoPath;
     private readonly int _zoneRate;
-    private readonly string _zoneName;
+    private readonly ProcessStartInfo? _start;
     private readonly ILogger _log;
     private readonly object _gate = new();
     private readonly List<float> _samples = new();
     private double _position;
-    private Thread? _reader;
     private Process? _process;
     private volatile bool _stopped;
 
-    public SpotifyAudio(string fifoPath, int zoneRate, string zoneName, ILogger log)
+    public ReceiverAudio(string fifoPath, int zoneRate, ILogger log, ProcessStartInfo? start = null)
     {
         _fifoPath = fifoPath;
         _zoneRate = zoneRate <= 0 ? 48000 : zoneRate;
-        _zoneName = zoneName;
         _log = log;
+        _start = start;
     }
 
     public bool Running => _process is { HasExited: false };
@@ -43,23 +44,22 @@ public sealed class SpotifyAudio : IDisposable
     public void Start()
     {
         _stopped = false;
-        try
+        if (!OperatingSystem.IsWindows() && !File.Exists(_fifoPath) && mkfifo(_fifoPath, 0x180) != 0)
         {
-            var psi = new ProcessStartInfo("librespot")
+            _log.LogError("Could not create the pipe {Path}", _fifoPath);
+        }
+        if (_start is not null)
+        {
+            try
             {
-                Arguments = $"--name \"{_zoneName}\" --backend pipe --device {_fifoPath} --bitrate 320 --onevent /usr/local/bin/spotify-event.sh",
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            _process = Process.Start(psi);
+                _process = Process.Start(_start);
+            }
+            catch (Exception ex)
+            {
+                _log.LogError(ex, "Could not start {Receiver}", _start.FileName);
+            }
         }
-        catch (Exception ex)
-        {
-            _log.LogError(ex, "Could not start librespot");
-        }
-
-        _reader = new Thread(ReaderLoop) { IsBackground = true, Name = "spotify-reader" };
-        _reader.Start();
+        new Thread(ReaderLoop) { IsBackground = true, Name = "receiver-reader" }.Start();
     }
 
     public void Stop()
@@ -71,16 +71,18 @@ public sealed class SpotifyAudio : IDisposable
 
     public void Dispose() => Stop();
 
-    /// <summary>Mixes resampled Spotify audio into the left/right bus.</summary>
+    /// <summary>
+    /// Adds the resampled audio to the left/right bus. It consumes even at
+    /// gain 0, so a muted receiver keeps real time.
+    /// </summary>
     public void MixInto(float[] left, float[] right, int frames, double gain)
     {
-        // A muted source still consumes, so librespot keeps real time.
         if (frames <= 0) return;
         lock (_gate)
         {
             int inputFrames = _samples.Count / 2;
             if (inputFrames < 2) return;
-            double step = SpotifyRate / (double)_zoneRate;
+            double step = SourceRate / (double)_zoneRate;
             for (int i = 0; i < frames; i++)
             {
                 int idx = (int)_position;
@@ -107,12 +109,14 @@ public sealed class SpotifyAudio : IDisposable
 
     private void ReaderLoop()
     {
+        var buf = new byte[8192];
         while (!_stopped)
         {
             try
             {
                 using var fs = new FileStream(_fifoPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                var buf = new byte[8192];
+                // Bytes of a frame that the last read cut in half.
+                var carry = 0;
                 while (!_stopped)
                 {
                     if (BufferedFrames >= MaxBufferedFrames)
@@ -120,30 +124,36 @@ public sealed class SpotifyAudio : IDisposable
                         Thread.Sleep(5);
                         continue;
                     }
-                    int n = fs.Read(buf, 0, buf.Length);
+                    int n = fs.Read(buf, carry, buf.Length - carry);
                     if (n <= 0)
                     {
                         Thread.Sleep(10);
                         continue;
                     }
+                    var total = carry + n;
+                    var whole = total - total % 4;
                     lock (_gate)
                     {
-                        for (int i = 0; i + 1 < n; i += 2)
+                        for (int i = 0; i < whole; i += 2)
                         {
-                            short s = BitConverter.ToInt16(buf, i);
-                            _samples.Add(s / 32768f);
+                            _samples.Add(BitConverter.ToInt16(buf, i) / 32768f);
                         }
                     }
+                    carry = total - whole;
+                    Array.Copy(buf, whole, buf, 0, carry);
                 }
             }
             catch (Exception ex)
             {
                 if (!_stopped)
                 {
-                    _log.LogDebug(ex, "Spotify FIFO read failed; retrying");
+                    _log.LogDebug(ex, "Receiver pipe read failed; retrying");
                 }
                 Thread.Sleep(1000);
             }
         }
     }
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern int mkfifo(string path, uint mode);
 }

@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace PlayerD.Zone.Tests;
 
-public class SpotifyAudioTests
+public class ReceiverAudioTests
 {
     [Fact]
     public async Task Reader_StopsReadingUntilPlaybackConsumes()
@@ -14,7 +14,7 @@ public class SpotifyAudioTests
         var pcm = new byte[44100 * 4 * 2];
         for (var i = 44100 * 4; i < pcm.Length; i += 2) pcm[i + 1] = 0x40;
         await File.WriteAllBytesAsync(path, pcm);
-        using var audio = new SpotifyAudio(path, 48000, "Test", NullLogger.Instance);
+        using var audio = new ReceiverAudio(path, 48000, NullLogger.Instance);
         audio.Start();
         await Task.Delay(500);
 

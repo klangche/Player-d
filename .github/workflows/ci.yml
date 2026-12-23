@@ -73,7 +73,11 @@ jobs:
       version: ${{ needs.version.outputs.beta }}
 
   prerelease:
-    if: github.event_name == 'push'
+    # native-changes is skipped on a push, and without !cancelled() GitHub
+    # then skips every job after it, so no beta got its files.
+    if: >-
+      !cancelled() && github.event_name == 'push' && needs.version.result == 'success'
+      && needs.test.result == 'success' && needs.native.result == 'success'
     needs: [version, test, native]
     runs-on: ubuntu-latest
     permissions:

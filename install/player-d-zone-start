@@ -48,12 +48,6 @@ export PLAYERD_GROUPS_FILE="${PLAYERD_GROUPS_FILE:-$config_dir/groups.json}"
 export PLAYERD_MIXER_FILE="${PLAYERD_MIXER_FILE:-$config_dir/mixer.json}"
 export PLAYERD_AUTH_FILE="${PLAYERD_AUTH_FILE:-$config_dir/auth.json}"
 
-for fifo in /tmp/spotify.fifo /tmp/airplay.fifo; do
-    if [ ! -p "$fifo" ]; then
-        mkfifo "$fifo" 2>/dev/null || true
-    fi
-done
-
 # nqptp is the AirPlay 2 timing helper. It needs UDP ports 319 and 320, the
 # same ports as the Dante clock (Statime), so it is off unless asked for.
 if [ "${PLAYERD_AIRPLAY:-0}" = "1" ] && command -v nqptp >/dev/null 2>&1; then

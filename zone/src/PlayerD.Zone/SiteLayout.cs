@@ -38,7 +38,12 @@ public sealed record SiteLayout(
 
         var usedRows = new bool[patch.Count];
         var zones = new List<ZoneAudio>();
-        var cursor = 0;
+        // Channels already promised to a patch row keep their place.
+        var taken = new bool[256];
+        foreach (var row in patch.Where(row => row.Output is >= 0 and < 256))
+        {
+            for (var c = row.Output!.Value; c < Math.Min(256, row.Output.Value + Width(row)); c++) taken[c] = true;
+        }
         foreach (var place in placeList)
         {
             var isPrimary = ReferenceEquals(place, primaryPlace);
@@ -58,14 +63,16 @@ public sealed record SiteLayout(
                 }
                 usedRows[i] = true;
                 matched = true;
-                var channels = row.Layout == "stereo" ? 2 : 1;
-                if (cursor + channels > 256)
+                var channels = Width(row);
+                var start = row.Output is >= 0 and var fixedStart && fixedStart + channels <= 256
+                    ? fixedStart
+                    : Take(taken, channels);
+                if (start is null)
                 {
                     continue;
                 }
                 var label = string.IsNullOrWhiteSpace(row.Label) ? $"Rx {row.Channel}" : row.Label;
-                speakers.Add(new SpeakerOut(row.Id, label, channels, cursor));
-                cursor += channels;
+                speakers.Add(new SpeakerOut(row.Id, label, channels, start.Value));
             }
             // The legacy YAML speakers are the fallback for the primary
             // zone only, when no patch row maps a speaker to it.
@@ -73,18 +80,21 @@ public sealed record SiteLayout(
             {
                 foreach (var label in zone.Speakers)
                 {
-                    if (cursor + 1 > 256)
+                    if (Take(taken, 1) is not { } free)
                     {
                         break;
                     }
-                    speakers.Add(new SpeakerOut($"yaml-{cursor}", label, 1, cursor));
-                    cursor += 1;
+                    speakers.Add(new SpeakerOut($"yaml-{free}", label, 1, free));
                 }
             }
             zones.Add(new ZoneAudio(place.Slug, name, isPrimary, speakers));
         }
 
-        var totalUsed = cursor;
+        var totalUsed = zones
+            .SelectMany(item => item.Speakers)
+            .Select(speaker => speaker.StartChannel + speaker.Channels)
+            .DefaultIfEmpty(0)
+            .Max();
         var primaryChannels = primaryPlace is null ? 0 : zone.Channels;
         var txChannels = Math.Clamp(Math.Max(primaryChannels, totalUsed), 1, 256);
         var multiple = zones.Count > 1;
@@ -104,6 +114,19 @@ public sealed record SiteLayout(
             Math.Clamp(inputs, 1, 256),
             zone.DanteName,
             sampleRate);
+    }
+
+    private static int Width(DanteMap row) => row.Layout == "stereo" ? 2 : 1;
+
+    private static int? Take(bool[] taken, int width)
+    {
+        for (var start = 0; start + width <= taken.Length; start++)
+        {
+            if (taken.AsSpan(start, width).Contains(true)) continue;
+            taken.AsSpan(start, width).Fill(true);
+            return start;
+        }
+        return null;
     }
 
     /// <summary>

@@ -103,4 +103,47 @@ public class AuthApiTests
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/zone")).StatusCode);
     }
+
+    [Fact]
+    public async Task Sign_out_all_needs_a_session()
+    {
+        using var app = new ZoneAppFactory();
+
+        var response = await app.CreateClient().PostAsync("/api/auth/logout-all", null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_first_password_opens_nothing_until_it_is_changed()
+    {
+        using var app = new ZoneAppFactory();
+        var client = app.CreateClient();
+        var login = await client.PostAsJsonAsync("/api/auth/login", new { password = ZoneAppFactory.Password });
+        client.DefaultRequestHeaders.Add("Cookie", login.Headers.GetValues("Set-Cookie").First().Split(';')[0]);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/zone")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1", 400)]
+    [InlineData("192.168.1.20", 401)]
+    public async Task The_spotify_event_needs_no_session_from_this_machine_only(string address, int expected)
+    {
+        using var app = new ZoneAppFactory();
+        _ = app.CreateClient();
+
+        var context = await app.Server.SendAsync(request =>
+        {
+            request.Request.Method = "POST";
+            request.Request.Path = "/api/spotify/event";
+            request.Request.ContentType = "application/json";
+            request.Request.Body = new MemoryStream("{\"zone\":\"nowhere\"}"u8.ToArray());
+            request.Request.ContentLength = request.Request.Body.Length;
+            request.Connection.RemoteIpAddress = System.Net.IPAddress.Parse(address);
+        });
+
+        // 400: the call got through and the zone is unknown.
+        Assert.Equal(expected, context.Response.StatusCode);
+    }
 }
