@@ -445,8 +445,8 @@ app.MapGet("/api/airplay", () =>
 });
 
 // A removed zone or linked zone loses its open link.
-void PruneShares() => shareStore.Keep(currentLayout().Zones.Select(zone => zone.Slug)
-    .Concat((groupStore.Current.Groups ?? new List<ZoneGroup>()).Select(group => group.Slug)));
+void PruneShares() => shareStore.Keep(currentLayout().Zones.Select(zone => $"z/{zone.Slug}")
+    .Concat((groupStore.Current.Groups ?? new List<ZoneGroup>()).Select(group => $"g/{group.Slug}")));
 
 // ---- Linked zones (combined zones) endpoints ----
 

@@ -37,14 +37,17 @@ public static class ShareApi
         // Where a linked zone's volume drag started, as in web/src/live.ts.
         var bases = new Dictionary<string, GroupBase>(StringComparer.OrdinalIgnoreCase);
 
-        // The linked zone at this slug (it wins, as in the web page), or the zone.
-        (string Name, ZoneGroup? Group, List<ZoneAudio> Members)? Find(string slug)
+        // key is z/<slug> (a zone) or g/<slug> (a linked zone), like the web
+        // address. A zone and a linked zone may share a slug, never a setting.
+        (string Name, ZoneGroup? Group, List<ZoneAudio> Members)? Find(string key)
         {
+            var (kind, slug) = (key[..2], key[2..]);
             var zones = layout().Zones;
             var group = (groups.Current.Groups ?? new List<ZoneGroup>())
                 .FirstOrDefault(item => string.Equals(item.Slug, slug, StringComparison.OrdinalIgnoreCase));
-            if (group is not null)
+            if (kind == "g/")
             {
+                if (group is null) return null;
                 var linked = (groups.Current.Links ?? new List<ZoneLink>())
                     .Where(link => string.Equals(link.GroupSlug, group.Slug, StringComparison.OrdinalIgnoreCase))
                     .Select(link => link.ZoneSlug)
@@ -52,9 +55,14 @@ public static class ShareApi
                 var members = zones.Where(zone => group.Slug == "all-zones" || linked.Contains(zone.Slug)).ToList();
                 return (group.Name, group, members);
             }
+            if (kind != "z/") return null;
             var found = zones.FirstOrDefault(zone => string.Equals(zone.Slug, slug, StringComparison.OrdinalIgnoreCase));
             return found is null ? null : (found.Name, null, new List<ZoneAudio> { found });
         }
+
+        // The yaml- fallback speakers are not on any page, so a guest has none.
+        IEnumerable<SpeakerOut> Listed(ZoneAudio zone) =>
+            zone.Speakers.Where(speaker => !speaker.Id.StartsWith("yaml-", StringComparison.Ordinal));
 
         ZoneMix Mix(ZoneAudio zone) => ZoneMix.For(zone, levels.Current, mixer.Current);
 
@@ -84,8 +92,7 @@ public static class ShareApi
                         .ToList()
                     : null,
                 speakers = share.Speakers && zone is not null
-                    ? zone.Speakers
-                        .Where(speaker => !speaker.Id.StartsWith("yaml-", StringComparison.Ordinal))
+                    ? Listed(zone)
                         .Select(speaker => new
                         {
                             id = speaker.Id,
@@ -100,23 +107,25 @@ public static class ShareApi
 
         app.MapGet("/api/share", () => Results.Ok(shares.All));
 
-        app.MapPut("/api/share/{slug}", (string slug, ZoneShare share) =>
-            Find(slug) is null
+        app.MapPut("/api/share/{kind}/{slug}", (string kind, string slug, ZoneShare share) =>
+            Find($"{kind}/{slug}") is null
                 ? Results.NotFound(new { error = "Zone not found." })
-                : Results.Ok(shares.Set(slug, share)));
+                : Results.Ok(shares.Set($"{kind}/{slug}", share)));
 
-        app.MapGet("/api/public/zones/{slug}", (string slug) =>
+        app.MapGet("/api/public/{kind}/{slug}", (string kind, string slug) =>
         {
-            var share = shares.For(slug);
-            return share.Open && Find(slug) is { } found
+            var key = $"{kind}/{slug}";
+            var share = shares.For(key);
+            return share.Open && Find(key) is { } found
                 ? Results.Ok(View(slug, found, share))
                 : Results.NotFound(new { error = "Sign in to open this zone." });
         });
 
-        app.MapPost("/api/public/zones/{slug}", (string slug, GuestChange change) =>
+        app.MapPost("/api/public/{kind}/{slug}", (string kind, string slug, GuestChange change) =>
         {
-            var share = shares.For(slug);
-            if (!share.Open || Find(slug) is not { } found)
+            var key = $"{kind}/{slug}";
+            var share = shares.For(key);
+            if (!share.Open || Find(key) is not { } found)
             {
                 return Results.NotFound(new { error = "Sign in to open this zone." });
             }
@@ -127,7 +136,7 @@ public static class ShareApi
             var allowed =
                 (!volume || share.Volume)
                 && (source is null || (share.Sources && zone is not null && GuestSources.Contains(source.Id)))
-                && (speaker is null || (share.Speakers && zone is not null && zone.Speakers.Any(item => item.Id == speaker.Id)));
+                && (speaker is null || (share.Speakers && zone is not null && Listed(zone).Any(item => item.Id == speaker.Id)));
             if (!allowed)
             {
                 return Results.Json(new { error = "Sign in to change this." }, statusCode: 403);
@@ -142,14 +151,14 @@ public static class ShareApi
                 var masters = mixes.ToDictionary(item => item.Key, item => item.Value.Master);
                 if (change.Master is { } master && found.Group is not null && masters.Count > 0)
                 {
-                    var last = bases.GetValueOrDefault(slug);
+                    var last = bases.GetValueOrDefault(key);
                     var same = last is not null
                         && last.Set.Count == masters.Count
                         && masters.All(item => last.Set.TryGetValue(item.Key, out var set) && set == item.Value);
                     var from = same ? last!.From : new Dictionary<string, int>(masters);
                     var delta = MixerMath.ClampDb(master) - from.Values.Max();
                     masters = from.ToDictionary(item => item.Key, item => MixerMath.ClampDb(item.Value + delta));
-                    bases[slug] = new GroupBase(from, masters);
+                    bases[key] = new GroupBase(from, masters);
                 }
                 else if (change.Master is { } own && zone is not null)
                 {
@@ -164,12 +173,16 @@ public static class ShareApi
                     if (source is not null) sources[source.Id!] = new MixerLevel { Level = source.Level, Muted = source.Muted };
                     if (speaker is not null) speakers["sp-" + speaker.Id] = new MixerLevel { Level = speaker.Level, Muted = speaker.Muted };
                     // levels.json may key a zone by its name: keep one entry.
-                    next.Remove(member.Name);
+                    if (!layout().Zones.Any(item => string.Equals(item.Slug, member.Name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        next.Remove(member.Name);
+                    }
                     next[member.Slug] = new ZoneLevels
                     {
                         Master = masters[member.Slug],
-                        // A volume move unmutes, as in the signed-in page.
-                        Muted = change.Muted ?? (change.Master is null && mix.Muted),
+                        // As in the signed-in page: moving one zone unmutes it,
+                        // moving a linked zone leaves the mutes alone.
+                        Muted = change.Muted ?? ((found.Group is not null || change.Master is null) && mix.Muted),
                         Active = mix.Active,
                         Sources = sources,
                         Speakers = speakers,

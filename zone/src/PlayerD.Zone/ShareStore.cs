@@ -15,7 +15,7 @@ public sealed record ZoneShare
     public bool Speakers { get; init; }
 }
 
-/// <summary>Holds the no-sign-in settings per zone slug in share.json.</summary>
+/// <summary>Holds the no-sign-in settings per link (z/&lt;slug&gt; or g/&lt;slug&gt;) in share.json.</summary>
 public sealed class ShareStore
 {
     private readonly string _path;

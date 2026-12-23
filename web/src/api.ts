@@ -495,8 +495,13 @@ export async function fetchShares(fetcher: typeof fetch = fetch): Promise<Record
   return (await response.json()) as Record<string, ZoneShare>;
 }
 
-export async function saveShare(slug: string, share: ZoneShare, fetcher: typeof fetch = fetch): Promise<ZoneShare> {
-  const response = await fetcher(`/api/share/${encodeURIComponent(slug)}`, {
+/** `link` is z/<slug> or g/<slug>, like the web address. */
+function linkPath(link: string): string {
+  return link.split("/").map(encodeURIComponent).join("/");
+}
+
+export async function saveShare(link: string, share: ZoneShare, fetcher: typeof fetch = fetch): Promise<ZoneShare> {
+  const response = await fetcher(`/api/share/${linkPath(link)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(share),
@@ -530,19 +535,19 @@ export interface GuestChange {
 }
 
 /** null = the link is closed: sign in. */
-export async function fetchGuestZone(slug: string, fetcher: typeof fetch = fetch): Promise<GuestZone | null> {
-  const response = await fetcher(`/api/public/zones/${encodeURIComponent(slug)}`);
+export async function fetchGuestZone(link: string, fetcher: typeof fetch = fetch): Promise<GuestZone | null> {
+  const response = await fetcher(`/api/public/${linkPath(link)}`);
   if (response.status === 404) return null;
   if (!response.ok) throw await failure("Load zone", response);
   return (await response.json()) as GuestZone;
 }
 
 export async function changeGuestZone(
-  slug: string,
+  link: string,
   change: GuestChange,
   fetcher: typeof fetch = fetch,
 ): Promise<GuestZone> {
-  const response = await fetcher(`/api/public/zones/${encodeURIComponent(slug)}`, {
+  const response = await fetcher(`/api/public/${linkPath(link)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(change),

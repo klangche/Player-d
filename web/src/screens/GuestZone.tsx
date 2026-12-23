@@ -13,14 +13,14 @@ function apply(zone: Zone, change: GuestChange): Zone {
     ...zone,
     volume: zone.volume && {
       master: change.master ?? zone.volume.master,
-      muted: change.muted ?? (change.master === undefined && zone.volume.muted),
+      muted: change.muted ?? ((zone.linked || change.master === undefined) && zone.volume.muted),
     },
     sources: set(zone.sources, change.source),
     speakers: set(zone.speakers, change.speaker),
   };
 }
 
-export function GuestZone({ slug, login }: { slug: string; login: ReactNode }) {
+export function GuestZone({ link, login }: { link: string; login: ReactNode }) {
   /** undefined = loading, null = closed. */
   const [zone, setZone] = useState<Zone | null | undefined>(undefined);
   const [signIn, setSignIn] = useState(false);
@@ -32,7 +32,7 @@ export function GuestZone({ slug, login }: { slug: string; login: ReactNode }) {
   useEffect(() => {
     let alive = true;
     const load = () =>
-      fetchGuestZone(slug).then(
+      fetchGuestZone(link).then(
         (next) => {
           if (!alive || sending.current) return;
           setZone(next);
@@ -48,7 +48,7 @@ export function GuestZone({ slug, login }: { slug: string; login: ReactNode }) {
       alive = false;
       clearInterval(timer);
     };
-  }, [slug]);
+  }, [link]);
 
   async function send(control: string, change: GuestChange) {
     setZone((current) => current && apply(current, change));
@@ -59,7 +59,7 @@ export function GuestZone({ slug, login }: { slug: string; login: ReactNode }) {
       let saved: Zone | undefined;
       for (const [key, next] of pending.current) {
         pending.current.delete(key);
-        saved = await changeGuestZone(slug, next);
+        saved = await changeGuestZone(link, next);
       }
       if (saved) setZone(saved);
       setError(null);

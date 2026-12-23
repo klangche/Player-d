@@ -13,7 +13,7 @@ const PARTS: { key: "volume" | "sources" | "speakers"; label: string }[] = [
 
 /** `path` is /z/<slug> or /g/<slug>. A linked zone only has a volume. */
 export function ShareLink({ path }: { path: string }) {
-  const slug = path.slice(3);
+  const link = path.slice(1);
   const linked = path.startsWith("/g/");
   const [share, setShare] = useState<ZoneShare | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -21,17 +21,17 @@ export function ShareLink({ path }: { path: string }) {
 
   useEffect(() => {
     fetchShares().then(
-      (all) => setShare(all[slug] ?? CLOSED),
+      (all) => setShare(all[link] ?? CLOSED),
       (problem: Error) => setError(problem.message),
     );
-  }, [slug]);
+  }, [link]);
 
   async function change(next: ZoneShare) {
     const before = share;
     setShare(next);
     setError(null);
     try {
-      setShare(await saveShare(slug, next));
+      setShare(await saveShare(link, next));
     } catch (problem) {
       setShare(before);
       setError(problem instanceof Error ? problem.message : "Save failed.");

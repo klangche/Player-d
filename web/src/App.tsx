@@ -160,7 +160,7 @@ export function App() {
           <p className="hint">Loading...</p>
         </main>
       ) : !isSignedIn && auth.mode === "live" && isZonePath(path) ? (
-        <GuestZone key={path} slug={path.slice(3)} login={<Login live onSignedIn={signedIn} />} />
+        <GuestZone key={path} link={path.slice(1)} login={<Login live onSignedIn={signedIn} />} />
       ) : !isSignedIn ? (
         <Login live={auth.mode === "live"} onSignedIn={signedIn} />
       ) : auth.mode === "live" && auth.mustChange ? (
