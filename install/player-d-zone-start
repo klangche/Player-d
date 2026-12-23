@@ -54,8 +54,9 @@ for fifo in /tmp/spotify.fifo /tmp/airplay.fifo; do
     fi
 done
 
-# nqptp is the AirPlay 2 timing helper. It is optional.
-if command -v nqptp >/dev/null 2>&1; then
+# nqptp is the AirPlay 2 timing helper. It needs UDP ports 319 and 320, the
+# same ports as the Dante clock (Statime), so it is off unless asked for.
+if [ "${PLAYERD_AIRPLAY:-0}" = "1" ] && command -v nqptp >/dev/null 2>&1; then
     nqptp &
 fi
 

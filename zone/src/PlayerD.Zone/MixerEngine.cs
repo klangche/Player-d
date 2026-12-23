@@ -110,10 +110,10 @@ public sealed class MixerEngine : IDisposable
         try
         {
             var layout = _layout();
-            Environment.SetEnvironmentVariable("INFERNO_NAME", layout.DeviceName);
-            Environment.SetEnvironmentVariable("INFERNO_RX_CHANNELS", layout.RxChannels.ToString());
-            Environment.SetEnvironmentVariable("INFERNO_TX_CHANNELS", layout.TxChannels.ToString());
-            Environment.SetEnvironmentVariable("INFERNO_SAMPLE_RATE", layout.SampleRate.ToString());
+            NativeEnv.Set("INFERNO_NAME", layout.DeviceName);
+            NativeEnv.Set("INFERNO_RX_CHANNELS", layout.RxChannels.ToString());
+            NativeEnv.Set("INFERNO_TX_CHANNELS", layout.TxChannels.ToString());
+            NativeEnv.Set("INFERNO_SAMPLE_RATE", layout.SampleRate.ToString());
 
             if (layout.RxChannels > 0)
             {
