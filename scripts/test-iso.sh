@@ -54,9 +54,18 @@ qemu-img create -f qcow2 "$work/disk.qcow2" 16G >/dev/null
 (cd "$work/http" && exec python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1) &
 http=$!
 vm=""
-trap 'kill $http $vm 2>/dev/null || true' EXIT
+trap 'kill $http $vm ${watch:-} 2>/dev/null || true' EXIT
 
 echo "Installing"
+# A failed step leaves the installer asking what to do. Stop the VM then,
+# instead of waiting for the time limit.
+(
+    while sleep 20; do
+        grep -a -q 'INPUT critical preseed/command_failed' "$work/install.log" 2>/dev/null &&
+            { pkill -f "$work/disk.qcow2"; echo "a command in the installer failed" >> "$work/failed"; break; }
+    done
+) &
+watch=$!
 timeout 1800 qemu-system-x86_64 $accel -m 2048 -smp 2 -nographic -no-reboot \
     -drive "file=$work/disk.qcow2,if=virtio" -cdrom "$iso" \
     -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
@@ -67,6 +76,11 @@ timeout 1800 qemu-system-x86_64 $accel -m 2048 -smp 2 -nographic -no-reboot \
     sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\x1b[()][A-Z0-9]//g' "$work/install.log" | grep -a -v '\*installer' | tail -c 30000
     exit 1
 }
+kill "$watch" 2>/dev/null || true
+if [ -f "$work/failed" ]; then
+    sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\x1b[()][A-Z0-9]//g' "$work/install.log" | grep -a -v '\*installer' | tail -c 30000
+    exit 1
+fi
 
 echo "Booting the installed disk"
 qemu-system-x86_64 $accel -m 2048 -smp 2 -display none -serial "file:$work/boot.log" \
