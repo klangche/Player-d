@@ -57,7 +57,7 @@ All screenshots are the real WebGUI with the demo data.
 | Dante matrix mixer | Ready | Any Dante input to any speaker output, with level and mute. |
 | Spotify Connect per zone | Ready | One receiver per zone with now playing. Not yet heard on Dante hardware. |
 | AirPlay | Ready | Primary zone only and off by default, because it needs the same clock ports as Dante. |
-| Login, network and health | Ready | Users with roles and password recovery, Dante network card selection and /api/health. |
+| Login, network and health | Ready | First-run password, Dante network card selection and /api/health. |
 | Dante audio on real hardware | **Not built** | Not yet tested. |
 | Dante discovery and subscriptions | **Not built** | Use Dante Controller. |
 | Tidal Connect | **Not built** | Not built. |
