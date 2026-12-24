@@ -1,7 +1,7 @@
 // Builds the WebGUI screenshots for the README.
 //
 // Run `npm run build` first: this serves `dist/` with the Vite preview
-// server. The page opens signed in (the test build's login is mock) and
+// server. Without a zone app it shows demo data with no login. It runs
 // with reduced motion, so the spectrum and the bars hold still and two
 // runs produce the same image. Settings gets mock API answers for the
 // Dante NIC, health and zone cards so those cards show real field layout.
@@ -48,7 +48,6 @@ try {
       deviceScaleFactor: scale,
       reducedMotion: "reduce",
     });
-    await page.addInitScript(() => sessionStorage.setItem("pd-test-login", "1"));
     if (mocks) {
       await page.route("**/api/**", (request) => {
         const body = mocks[new URL(request.request().url()).pathname];

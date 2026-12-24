@@ -131,6 +131,23 @@ export async function signOutAll(fetcher: typeof fetch = fetch): Promise<void> {
   if (!response.ok) throw await failure("Sign out", response);
 }
 
+/** true = PANIC is on and every speaker output is silent. */
+export async function fetchPanic(fetcher: typeof fetch = fetch): Promise<boolean> {
+  const response = await fetcher("/api/panic", { signal: AbortSignal.timeout(5000) });
+  if (!response.ok) throw await failure("Check PANIC", response);
+  return ((await response.json()) as { active?: boolean }).active === true;
+}
+
+/** true stops all sound (no sign-in needed); false turns it back on. */
+export async function setPanic(active: boolean, fetcher: typeof fetch = fetch): Promise<boolean> {
+  const response = await fetcher("/api/panic", {
+    method: active ? "POST" : "DELETE",
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw await failure(active ? "PANIC" : "Resume sound", response);
+  return ((await response.json()) as { active?: boolean }).active === true;
+}
+
 export async function fetchHealth(fetcher: typeof fetch = fetch): Promise<Health> {
   const response = await fetcher("/api/health");
   if (!response.ok) {

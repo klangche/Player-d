@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchAuthStatus, signOut } from "./api";
+import { PanicButton } from "./PanicButton";
 import { StoreProvider, useStore } from "./store";
 import { Link, NavIcon, usePath } from "./ui";
 import { Zones } from "./screens/Zones";
@@ -12,12 +13,10 @@ import { Login } from "./screens/Login";
 import { ChangePassword } from "./screens/ChangePassword";
 import { GuestZone } from "./screens/GuestZone";
 
-const SESSION_KEY = "pd-test-login";
-
 type Auth =
   | { mode: "checking" }
-  /** The zone app does not answer: demo data, for the README screenshots. */
-  | { mode: "test"; signedIn: boolean }
+  /** The zone app does not answer: demo data, for screenshots. Nothing to sign in to. */
+  | { mode: "test" }
   | { mode: "live"; signedIn: boolean; mustChange: boolean };
 
 /** A zone or linked zone address. */
@@ -117,7 +116,7 @@ export function App() {
         if (alive) setAuth({ mode: "live", signedIn: status.signedIn, mustChange: status.mustChange });
       },
       () => {
-        if (alive) setAuth({ mode: "test", signedIn: sessionStorage.getItem(SESSION_KEY) === "1" });
+        if (alive) setAuth({ mode: "test" });
       },
     );
     return () => {
@@ -126,14 +125,7 @@ export function App() {
   }, []);
 
   function signedIn(mustChange: boolean) {
-    if (auth.mode === "test") {
-      sessionStorage.setItem(SESSION_KEY, "1");
-      setAuth({ mode: "test", signedIn: true });
-      return;
-    }
-    if (auth.mode === "live") {
-      setAuth({ mode: "live", signedIn: true, mustChange });
-    }
+    setAuth({ mode: "live", signedIn: true, mustChange });
   }
 
   function passwordChanged() {
@@ -150,19 +142,20 @@ export function App() {
     }
   }
 
-  const isSignedIn =
-    auth.mode === "live" ? auth.signedIn : auth.mode === "test" ? auth.signedIn : false;
+  const isSignedIn = auth.mode === "test" || (auth.mode === "live" && auth.signedIn);
 
   return (
     <>
+      {/* Outside every screen branch, so it is always there. */}
+      <PanicButton signedIn={isSignedIn} />
       {auth.mode === "checking" ? (
         <main className="login">
           <p className="hint">Loading...</p>
         </main>
       ) : !isSignedIn && auth.mode === "live" && isZonePath(path) ? (
-        <GuestZone key={path} link={path.slice(1)} login={<Login live onSignedIn={signedIn} />} />
+        <GuestZone key={path} link={path.slice(1)} login={<Login onSignedIn={signedIn} />} />
       ) : !isSignedIn ? (
-        <Login live={auth.mode === "live"} onSignedIn={signedIn} />
+        <Login onSignedIn={signedIn} />
       ) : auth.mode === "live" && auth.mustChange ? (
         <ChangePassword forced onDone={passwordChanged} onSignOut={signOutHere} />
       ) : (

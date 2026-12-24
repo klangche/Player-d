@@ -1,1 +1,25 @@
-{"type": "custom"}
+{
+  "type": "web",
+  "install": "cd web && npm ci",
+  "build": "cd web && npm run build",
+  "start": "cd web && npx vite preview --host 127.0.0.1 --port 4173 --strictPort",
+  "url": "http://127.0.0.1:4173",
+  "paths": [
+    "/",
+    {
+      "path": "/z/showroom",
+      "name": "zone"
+    },
+    {
+      "path": "/setup/dante",
+      "name": "speakers"
+    },
+    "/mixer",
+    "/places",
+    "/settings"
+  ],
+  "only_if_changed": [
+    "web/**",
+    ".controlroom/screenshots.json"
+  ]
+}

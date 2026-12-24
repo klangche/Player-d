@@ -265,6 +265,18 @@ Cards, each saved on its own:
 - Reset: set `PLAYERD_RESET_PASSWORD=true` in `/etc/player-d/zone.env` and
   restart `player-d-zone`; a new password is printed in the log.
 
+### PANIC
+
+- A red PANIC button sits at the top right of every screen, the login
+  and first-password screens included. It needs no sign-in.
+- It mutes every speaker output, on top of the zone levels and mutes.
+  Levels changed while it is on are saved and apply when the sound is
+  back. A zone or speaker muted on its own stays muted.
+- Only a signed-in user sees Resume sound and can turn the sound on.
+- It stays on after a restart or a power cut.
+- API: `GET`, `POST` (stop) and `DELETE` (resume, needs a session)
+  `/api/panic`.
+
 ## 8. State and API boundary
 
 - The server owns all persistent state: zones, slugs, patch, levels,
