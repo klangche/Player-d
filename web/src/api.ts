@@ -75,10 +75,39 @@ export async function fetchSpotify(fetcher: typeof fetch = fetch): Promise<Spoti
   return body.zones ?? [];
 }
 
+export type Role = "user" | "userplus" | "admin" | "superadmin";
+
+const RANK: Role[] = ["user", "userplus", "admin", "superadmin"];
+
+/** True when the role can do what `needed` can. */
+export function atLeast(role: Role, needed: Role): boolean {
+  return RANK.indexOf(role) >= RANK.indexOf(needed);
+}
+
+export const ROLE_LABEL: Record<Role, string> = {
+  superadmin: "Super admin",
+  admin: "Admin",
+  userplus: "User+",
+  user: "User",
+};
+
 export interface AuthStatus {
   required: boolean;
+  /** No account yet: show the setup. */
+  setupNeeded: boolean;
+  setupCodeRequired: boolean;
   signedIn: boolean;
+  /** The password was given by somebody else and must be replaced. */
   mustChange: boolean;
+  /** No recovery questions and key yet. */
+  needsRecovery: boolean;
+  username: string;
+  role: Role;
+}
+
+export interface QuestionAnswer {
+  question: string;
+  answer: string;
 }
 
 /** Asks the zone app who we are. Throws when the app is not reachable. */
@@ -87,36 +116,148 @@ export async function fetchAuthStatus(fetcher: typeof fetch = fetch): Promise<Au
   if (!response.ok) throw await failure("Check login", response);
   const body = (await response.json()) as Partial<AuthStatus>;
   if (body.required !== true) throw new Error("The zone app did not answer the login check.");
-  return { required: true, signedIn: body.signedIn === true, mustChange: body.mustChange === true };
+  return {
+    required: true,
+    setupNeeded: body.setupNeeded === true,
+    setupCodeRequired: body.setupCodeRequired === true,
+    signedIn: body.signedIn === true,
+    mustChange: body.mustChange === true,
+    needsRecovery: body.needsRecovery === true,
+    username: body.username ?? "",
+    role: body.role ?? "user",
+  };
 }
 
-/** Signs in with the admin password. The zone app sets an HttpOnly cookie. */
-export async function signIn(
-  password: string,
-  fetcher: typeof fetch = fetch,
-): Promise<{ mustChange: boolean }> {
-  const response = await fetcher("/api/auth/login", {
-    method: "POST",
+/** A JSON call. Throws the zone app's own error text. */
+async function send<T>(
+  name: string,
+  method: string,
+  path: string,
+  body: unknown,
+  fetcher: typeof fetch,
+): Promise<T> {
+  const response = await fetcher(path, {
+    method,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password }),
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!response.ok) throw await failure("Sign in", response);
-  const body = (await response.json()) as { mustChange?: boolean };
-  return { mustChange: body.mustChange === true };
+  if (!response.ok) throw await failure(name, response);
+  return (await response.json()) as T;
 }
 
-/** Sets a new admin password. Other sessions are signed out. */
+interface KeyResult {
+  username: string;
+  recoveryKey: string;
+}
+
+/** Creates the first super admin and signs in. */
+export function setUpFirstUser(
+  request: { code: string; username: string; password: string; questions: QuestionAnswer[] },
+  fetcher: typeof fetch = fetch,
+): Promise<KeyResult> {
+  return send("Setup", "POST", "/api/auth/setup", request, fetcher);
+}
+
+/** Signs in. The zone app sets an HttpOnly cookie. */
+export async function signIn(username: string, password: string, fetcher: typeof fetch = fetch): Promise<void> {
+  await send("Sign in", "POST", "/api/auth/login", { username, password }, fetcher);
+}
+
+/** The first sign-in of an account somebody else made. */
+export function completeAccount(
+  request: { newPassword: string; questions: QuestionAnswer[] },
+  fetcher: typeof fetch = fetch,
+): Promise<KeyResult> {
+  return send("Account setup", "POST", "/api/auth/complete", request, fetcher);
+}
+
+/** Sets an own new password. Other sessions of this user are signed out. */
 export async function changePassword(
   currentPassword: string,
   newPassword: string,
   fetcher: typeof fetch = fetch,
 ): Promise<void> {
-  const response = await fetcher("/api/auth/change", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ currentPassword, newPassword }),
-  });
-  if (!response.ok) throw await failure("Change password", response);
+  await send("Change password", "POST", "/api/auth/change", { currentPassword, newPassword }, fetcher);
+}
+
+export function newRecovery(
+  password: string,
+  questions: QuestionAnswer[],
+  fetcher: typeof fetch = fetch,
+): Promise<KeyResult> {
+  return send("New recovery key", "POST", "/api/auth/recovery", { password, questions }, fetcher);
+}
+
+export async function fetchRecoveryQuestions(username: string, fetcher: typeof fetch = fetch): Promise<string[]> {
+  const body = await send<{ questions: string[] }>(
+    "Recovery", "POST", "/api/auth/forgot/questions", { username }, fetcher);
+  return body.questions;
+}
+
+export function resetWithAnswers(
+  username: string,
+  answers: string[],
+  newPassword: string,
+  fetcher: typeof fetch = fetch,
+): Promise<KeyResult> {
+  return send("Recovery", "POST", "/api/auth/forgot/answers", { username, answers, newPassword }, fetcher);
+}
+
+export function resetWithKey(
+  recoveryKey: string,
+  newPassword: string,
+  fetcher: typeof fetch = fetch,
+): Promise<KeyResult> {
+  return send("Recovery", "POST", "/api/auth/forgot/key", { recoveryKey, newPassword }, fetcher);
+}
+
+export interface UserView {
+  name: string;
+  role: Role;
+  effectiveRole: Role;
+  groups: string[];
+  /** Has not signed in and set up the account yet. */
+  pending: boolean;
+}
+
+export interface UserGroup {
+  name: string;
+  role: Role;
+}
+
+export function fetchUsers(fetcher: typeof fetch = fetch): Promise<UserView[]> {
+  return send("Load users", "GET", "/api/users", undefined, fetcher);
+}
+
+export async function addUser(
+  user: { username: string; password: string; role: Role },
+  fetcher: typeof fetch = fetch,
+): Promise<void> {
+  await send("Add user", "POST", "/api/users", user, fetcher);
+}
+
+export async function editUser(
+  name: string,
+  change: { role?: Role; groups?: string[]; password?: string },
+  fetcher: typeof fetch = fetch,
+): Promise<void> {
+  await send("Change user", "PUT", `/api/users/${encodeURIComponent(name)}`, change, fetcher);
+}
+
+export async function removeUser(name: string, fetcher: typeof fetch = fetch): Promise<void> {
+  await send("Delete user", "DELETE", `/api/users/${encodeURIComponent(name)}`, undefined, fetcher);
+}
+
+export function fetchUserGroups(fetcher: typeof fetch = fetch): Promise<UserGroup[]> {
+  return send("Load user groups", "GET", "/api/usergroups", undefined, fetcher);
+}
+
+export async function saveUserGroup(name: string, role: Role, fetcher: typeof fetch = fetch): Promise<void> {
+  await send("Save user group", "PUT", `/api/usergroups/${encodeURIComponent(name)}`, { role }, fetcher);
+}
+
+export async function removeUserGroup(name: string, fetcher: typeof fetch = fetch): Promise<void> {
+  await send("Delete user group", "DELETE", `/api/usergroups/${encodeURIComponent(name)}`, undefined, fetcher);
 }
 
 /** Signs this device out. */

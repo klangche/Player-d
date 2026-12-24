@@ -55,8 +55,7 @@ var mixerStore = new MixerStore(mixerFile);
 var levelsFile = StateFile("PLAYERD_LEVELS_FILE", "levels.json");
 var levelsStore = new LevelsStore(levelsFile);
 
-// Admin password hash and web sessions.
-// The first start makes a password and prints it to the log once.
+// Users, user groups and web sessions.
 var authFile = StateFile("PLAYERD_AUTH_FILE", "auth.json");
 var auth = new AuthStore(
     authFile,
@@ -108,80 +107,13 @@ app.Lifetime.ApplicationStopping.Register(() => { mixer.Stop(); receivers.Dispos
 
 var version = app.Configuration["PLAYERD_VERSION"] ?? "dev";
 
-if (auth.NewPassword is not null)
-{
-    app.Logger.LogWarning(
-        "Admin password for zone {Name}: {Password}  (sign in, then set your own password)",
-        zoneStore.Current.Name,
-        auth.NewPassword);
-}
-
 // Health check (always serves current version).
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", version }));
 
-// ---- Login and sessions ----
-// The web page needs a session for every /api call except health and
-// these auth calls. The cookie is HttpOnly, so a script cannot read it.
-static CookieOptions SessionCookie() => new()
-{
-    HttpOnly = true,
-    SameSite = SameSiteMode.Lax,
-    Path = "/",
-    MaxAge = AuthStore.SessionLife,
-};
+// ---- Accounts and sessions ----
+app.MapAccounts(auth);
 
-app.MapGet("/api/auth/status", (HttpContext context) =>
-{
-    var signedIn = auth.IsValidSession(context.Request.Cookies[AuthStore.CookieName]);
-    return Results.Ok(new
-    {
-        required = true,
-        signedIn,
-        mustChange = signedIn && auth.MustChange,
-    });
-});
-
-app.MapPost("/api/auth/login", (LoginRequest request, HttpContext context) =>
-{
-    if (!auth.Verify(request.Password ?? ""))
-    {
-        return Results.Json(new { error = "Wrong password." }, statusCode: 401);
-    }
-    var token = auth.CreateSession();
-    context.Response.Cookies.Append(AuthStore.CookieName, token, SessionCookie());
-    return Results.Ok(new { mustChange = auth.MustChange });
-});
-
-app.MapPost("/api/auth/change", (PasswordChange request, HttpContext context) =>
-{
-    var token = context.Request.Cookies[AuthStore.CookieName];
-    if (!auth.IsValidSession(token))
-    {
-        return Results.Json(new { error = "Sign in first." }, statusCode: 401);
-    }
-    var error = auth.ChangePassword(request.CurrentPassword ?? "", request.NewPassword ?? "", token);
-    return error is null ? Results.Ok(new { changed = true }) : Results.BadRequest(new { error });
-});
-
-app.MapPost("/api/auth/logout", (HttpContext context) =>
-{
-    auth.Revoke(context.Request.Cookies[AuthStore.CookieName]);
-    context.Response.Cookies.Delete(AuthStore.CookieName, new CookieOptions { Path = "/" });
-    return Results.Ok(new { signedOut = true });
-});
-
-app.MapPost("/api/auth/logout-all", (HttpContext context) =>
-{
-    if (!auth.IsValidSession(context.Request.Cookies[AuthStore.CookieName]))
-    {
-        return Results.Json(new { error = "Sign in first." }, statusCode: 401);
-    }
-    auth.RevokeAll();
-    context.Response.Cookies.Delete(AuthStore.CookieName, new CookieOptions { Path = "/" });
-    return Results.Ok(new { signedOut = true, all = true });
-});
-
-// Every other /api call needs a session.
+// Every other /api call needs a session and a high enough role.
 app.Use(async (context, next) =>
 {
     var path = context.Request.Path;
@@ -201,23 +133,25 @@ app.Use(async (context, next) =>
         return;
     }
 
-    if (!auth.IsValidSession(context.Request.Cookies[AuthStore.CookieName]))
+    async Task Refuse(int status, string error)
     {
-        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-        await context.Response.WriteAsJsonAsync(new { error = "Sign in first." });
-        return;
+        context.Response.StatusCode = status;
+        await context.Response.WriteAsJsonAsync(new { error });
     }
 
-    // The first-run password only opens the change-password call.
-    if (auth.MustChange)
+    var account = auth.Who(context.Request.Cookies[AuthStore.CookieName]);
+    if (account is null) await Refuse(StatusCodes.Status401Unauthorized, "Sign in first.");
+    else if (account.MustChange || account.NeedsRecovery) await Refuse(StatusCodes.Status403Forbidden, "Finish your account setup first.");
+    else if (account.Role < Permissions.Needed(context.Request.Method, path)) await Refuse(StatusCodes.Status403Forbidden, "Your role does not allow this.");
+    else
     {
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-        await context.Response.WriteAsJsonAsync(new { error = "Change the password first." });
-        return;
+        context.Items[nameof(Account)] = account;
+        await next();
     }
-
-    await next();
 });
+
+// The user and user group calls run after the check above.
+app.MapUsers(auth);
 
 // ---- PANIC ----
 
@@ -241,7 +175,7 @@ app.MapPost("/api/panic", (HttpContext context) =>
 
 app.MapDelete("/api/panic", (HttpContext context) =>
 {
-    if (!auth.IsValidSession(context.Request.Cookies[AuthStore.CookieName]))
+    if (auth.Who(context.Request.Cookies[AuthStore.CookieName]) is not { MustChange: false, NeedsRecovery: false })
     {
         return Results.Json(new { error = "Sign in first." }, statusCode: 401);
     }
@@ -541,9 +475,12 @@ app.Logger.LogInformation(
     zoneStore.Current.Name,
     zoneStore.Current.DanteName,
     zoneStore.Current.Port);
-app.Logger.LogInformation(
-    "Sign in at http://<host>:{Port}. The first-run password is in the log line above.",
-    zoneStore.Current.Port);
+if (auth.SetupNeeded)
+{
+    app.Logger.LogWarning(
+        "No account yet. Open http://<host>:{Port} and create the super admin.",
+        zoneStore.Current.Port);
+}
 
 app.Run();
 
