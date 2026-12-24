@@ -2,6 +2,7 @@ import { useState } from "react";
 import { groupLevel, groupMuted, txLabel, zoneStatus } from "../live";
 import { LAYOUT_LABEL, SOURCE_LABEL, type Zone, type ZoneGroup } from "../mock";
 import { placeComplete } from "../places";
+import { useCan } from "../role";
 import { useStore } from "../store";
 import { LevelSlider, Link, MuteButton } from "../ui";
 import { ShareLink } from "./ShareLink";
@@ -48,6 +49,7 @@ function Head({ name, muted, onMute }: { name: string; muted: boolean; onMute: (
 
 function ZoneDetail({ zone }: { zone: Zone }) {
   const store = useStore();
+  const admin = useCan("admin");
   const place = store.place(zone.slug);
   const track = zone.playing.spotify ?? zone.playing[zone.active];
   const sources = zone.sources.filter((source) => source.kind === "spotify" || (source.kind === "airplay" && (store.demo || zone.airplay)));
@@ -138,13 +140,13 @@ function ZoneDetail({ zone }: { zone: Zone }) {
           )}
 
           <h2 className="section-title">Zone</h2>
-          <RenameRow current={zone.name} label="New zone name" onRename={(name) => store.renameZone(zone.slug, name)} />
+          {admin ? <RenameRow current={zone.name} label="New zone name" onRename={(name) => store.renameZone(zone.slug, name)} /> : null}
           <p className="hint">
             {place && placeComplete(place) ? `${place.building} · ${place.floor} · ${place.room}. ` : "No location set. "}
             The location is set on the Places page.
           </p>
 
-          {store.demo ? null : <ShareLink key={zone.slug} path={`/z/${zone.slug}`} />}
+          {admin && !store.demo ? <ShareLink key={zone.slug} path={`/z/${zone.slug}`} /> : null}
         </div>
       </div>
     </section>
@@ -153,6 +155,8 @@ function ZoneDetail({ zone }: { zone: Zone }) {
 
 function GroupDetail({ group }: { group: ZoneGroup }) {
   const store = useStore();
+  const userPlus = useCan("userplus");
+  const admin = useCan("admin");
   const members = store.zonesIn(group.slug);
   const muted = groupMuted(members);
 
@@ -187,23 +191,27 @@ function GroupDetail({ group }: { group: ZoneGroup }) {
         ))}
       </ul>
 
-      {store.demo ? null : <ShareLink key={group.slug} path={`/g/${group.slug}`} />}
+      {admin && !store.demo ? <ShareLink key={group.slug} path={`/g/${group.slug}`} /> : null}
 
-      <h2 className="section-title">Linked zone</h2>
-      <RenameRow
-        current={group.name}
-        label="New linked zone name"
-        onRename={async (name) => {
-          store.renameGroup(group.slug, name);
-          return null;
-        }}
-      />
-      {group.slug !== "all-zones" ? (
-        <p className="hint">
-          <Link to="/" className="button danger" onClick={() => store.unlinkGroup(group.slug)}>
-            Unlink zones
-          </Link>
-        </p>
+      {userPlus ? (
+        <>
+          <h2 className="section-title">Linked zone</h2>
+          <RenameRow
+            current={group.name}
+            label="New linked zone name"
+            onRename={async (name) => {
+              store.renameGroup(group.slug, name);
+              return null;
+            }}
+          />
+          {group.slug !== "all-zones" ? (
+            <p className="hint">
+              <Link to="/" className="button danger" onClick={() => store.unlinkGroup(group.slug)}>
+                Unlink zones
+              </Link>
+            </p>
+          ) : null}
+        </>
       ) : null}
     </section>
   );

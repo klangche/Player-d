@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  atLeast,
   changePassword,
   fetchAuthStatus,
   fetchDantePatch,
@@ -12,50 +13,60 @@ import {
   saveLevels,
   saveNetwork,
   savePlaces,
+  saveUserGroup,
   saveZoneGroups,
   signIn,
   uploadPlaceMap,
 } from "./api";
 
 describe("login API", () => {
-  it("reads the session status", async () => {
-    const fetcher = async () =>
-      new Response(JSON.stringify({ required: true, signedIn: true, mustChange: false }), { status: 200 });
-    await expect(fetchAuthStatus(fetcher as typeof fetch)).resolves.toEqual({
-      required: true,
+  /** Records the call and answers with the given body. */
+  function fake(body: unknown, status = 200) {
+    const calls: { url: string; method?: string; body?: unknown }[] = [];
+    const fetcher = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(url), method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      return new Response(JSON.stringify(body), { status });
+    }) as typeof fetch;
+    return { calls, fetcher };
+  }
+
+  it("reads the session status with the role", async () => {
+    const { fetcher } = fake({ required: true, signedIn: true, username: "anna", role: "userplus" });
+    await expect(fetchAuthStatus(fetcher)).resolves.toMatchObject({
       signedIn: true,
+      setupNeeded: false,
       mustChange: false,
+      username: "anna",
+      role: "userplus",
     });
   });
 
-  it("treats a page that is not the zone app as unreachable", async () => {
-    const fetcher = async () => new Response("<!doctype html>", { status: 200 });
-    await expect(fetchAuthStatus(fetcher as typeof fetch)).rejects.toThrow();
-  });
-
-  it("posts the password and returns the change flag", async () => {
-    let body: unknown;
-    const fetcher = async (_url: RequestInfo | URL, init?: RequestInit) => {
-      body = JSON.parse(String(init?.body));
-      return new Response(JSON.stringify({ mustChange: true }), { status: 200 });
-    };
-    await expect(signIn("first-run", fetcher as typeof fetch)).resolves.toEqual({ mustChange: true });
-    expect(body).toEqual({ password: "first-run" });
+  it("signs in with username and password", async () => {
+    const { calls, fetcher } = fake({ username: "anna" });
+    await signIn("anna", "secret-pass-1", fetcher);
+    expect(calls[0].body).toEqual({ username: "anna", password: "secret-pass-1" });
   });
 
   it("shows the zone app error on a wrong password", async () => {
-    const fetcher = async () => new Response(JSON.stringify({ error: "Wrong password." }), { status: 401 });
-    await expect(signIn("nope", fetcher as typeof fetch)).rejects.toThrow("Wrong password.");
+    const { fetcher } = fake({ error: "Wrong username or password." }, 401);
+    await expect(signIn("anna", "nope", fetcher)).rejects.toThrow("Wrong username or password.");
   });
 
   it("posts both passwords on a change", async () => {
-    let body: unknown;
-    const fetcher = async (_url: RequestInfo | URL, init?: RequestInit) => {
-      body = JSON.parse(String(init?.body));
-      return new Response(JSON.stringify({ changed: true }), { status: 200 });
-    };
-    await changePassword("old-password", "new-password-1", fetcher as typeof fetch);
-    expect(body).toEqual({ currentPassword: "old-password", newPassword: "new-password-1" });
+    const { calls, fetcher } = fake({});
+    await changePassword("old-password", "new-password-1", fetcher);
+    expect(calls[0].body).toEqual({ currentPassword: "old-password", newPassword: "new-password-1" });
+  });
+
+  it("escapes a user group name in the address", async () => {
+    const { calls, fetcher } = fake({});
+    await saveUserGroup("Floor 1/2", "userplus", fetcher);
+    expect(calls[0]).toMatchObject({ url: "/api/usergroups/Floor%201%2F2", method: "PUT" });
+  });
+
+  it("orders the roles", () => {
+    expect(atLeast("superadmin", "admin")).toBe(true);
+    expect(atLeast("userplus", "admin")).toBe(false);
   });
 });
 

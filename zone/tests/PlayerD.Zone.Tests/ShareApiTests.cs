@@ -36,6 +36,17 @@ public class ShareApiTests(ZoneAppFactory factory)
     }
 
     [Fact]
+    public async Task Only_an_admin_can_open_a_link()
+    {
+        await Admin("bar");
+        var userPlus = factory.CreateUserClient("share-userplus", "userplus");
+
+        var response = await userPlus.PutAsJsonAsync("/api/share/z/bar", Share());
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task A_link_is_closed_until_the_admin_opens_it()
     {
         var admin = await Admin("bar");

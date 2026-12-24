@@ -35,6 +35,18 @@ public class PanicApiTests
     }
 
     [Fact]
+    public async Task An_account_that_is_not_set_up_cannot_turn_the_sound_on()
+    {
+        using var app = new ZoneAppFactory();
+        await app.CreateSignedInClient().PostAsJsonAsync("/api/users", new { username = "anna", password = "temporary-pass-1" });
+        var client = app.CreateClient();
+        ZoneAppFactory.Keep(client, await client.PostAsJsonAsync("/api/auth/login", new { username = "anna", password = "temporary-pass-1" }));
+        await client.PostAsync("/api/panic", null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.DeleteAsync("/api/panic")).StatusCode);
+    }
+
+    [Fact]
     public async Task A_signed_in_user_turns_the_sound_back_on()
     {
         using var app = new ZoneAppFactory();

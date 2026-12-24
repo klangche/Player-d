@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { fetchAuthStatus, signOut } from "./api";
+import { fetchAuthStatus, signOut, type AuthStatus, type Role } from "./api";
 import { PanicButton } from "./PanicButton";
+import { RoleContext, useCan } from "./role";
 import { StoreProvider, useStore } from "./store";
 import { Link, NavIcon, usePath } from "./ui";
 import { Zones } from "./screens/Zones";
@@ -9,15 +10,14 @@ import { Places } from "./screens/Places";
 import { ZoneView } from "./screens/ZoneView";
 import { Patch } from "./screens/Patch";
 import { Settings } from "./screens/Settings";
-import { Login } from "./screens/Login";
-import { ChangePassword } from "./screens/ChangePassword";
+import { Login, Setup } from "./screens/Account";
 import { GuestZone } from "./screens/GuestZone";
 
 type Auth =
   | { mode: "checking" }
   /** The zone app does not answer: demo data, for screenshots. Nothing to sign in to. */
   | { mode: "test" }
-  | { mode: "live"; signedIn: boolean; mustChange: boolean };
+  | { mode: "live"; status: AuthStatus };
 
 /** A zone or linked zone address. */
 function isZonePath(path: string): boolean {
@@ -25,6 +25,8 @@ function isZonePath(path: string): boolean {
 }
 
 function Screen({ path }: { path: string }) {
+  const admin = useCan("admin");
+  const userPlus = useCan("userplus");
   if (path.startsWith("/z/")) {
     return <ZoneView slug={path.slice(3)} />;
   }
@@ -32,13 +34,13 @@ function Screen({ path }: { path: string }) {
   if (path.startsWith("/g/")) {
     return <ZoneView slug={path.slice(3)} />;
   }
-  if (path === "/mixer") {
+  if (path === "/mixer" && userPlus) {
     return <Mixer />;
   }
-  if (path === "/setup/dante") {
+  if (path === "/setup/dante" && admin) {
     return <Patch />;
   }
-  if (path === "/places") {
+  if (path === "/places" && admin) {
     return <Places />;
   }
   if (path === "/settings") {
@@ -56,6 +58,8 @@ function isTab(path: string, to: string): boolean {
 
 function Shell({ path }: { path: string }) {
   const store = useStore();
+  const admin = useCan("admin");
+  const userPlus = useCan("userplus");
   // A zone address is the guest view: no way into setup or settings.
   const zoneMode = isZonePath(path);
   const problem = [store.placesError, store.levelsError, store.danteError, store.groupsError].find(Boolean);
@@ -69,18 +73,24 @@ function Shell({ path }: { path: string }) {
           <NavIcon name="zones" />
           Zones
         </Link>
-        <Link to="/mixer" className={isTab(path, "/mixer") ? "active" : ""}>
-          <NavIcon name="mixer" />
-          Mixer
-        </Link>
-        <Link to="/places" className={isTab(path, "/places") ? "active" : ""}>
-          <NavIcon name="places" />
-          Places
-        </Link>
-        <Link to="/setup/dante" className={isTab(path, "/setup") ? "active" : ""}>
-          <NavIcon name="setup" />
-          Speakers
-        </Link>
+        {userPlus ? (
+          <Link to="/mixer" className={isTab(path, "/mixer") ? "active" : ""}>
+            <NavIcon name="mixer" />
+            Mixer
+          </Link>
+        ) : null}
+        {admin ? (
+          <>
+            <Link to="/places" className={isTab(path, "/places") ? "active" : ""}>
+              <NavIcon name="places" />
+              Places
+            </Link>
+            <Link to="/setup/dante" className={isTab(path, "/setup") ? "active" : ""}>
+              <NavIcon name="setup" />
+              Speakers
+            </Link>
+          </>
+        ) : null}
         <Link to="/settings" className={isTab(path, "/settings") ? "active" : ""}>
           <NavIcon name="settings" />
           Settings
@@ -109,29 +119,20 @@ export function App() {
   const [auth, setAuth] = useState<Auth>({ mode: "checking" });
 
   // Ask the zone app for the session. No answer: the test build.
-  useEffect(() => {
-    let alive = true;
-    fetchAuthStatus().then(
-      (status) => {
-        if (alive) setAuth({ mode: "live", signedIn: status.signedIn, mustChange: status.mustChange });
-      },
-      () => {
-        if (alive) setAuth({ mode: "test" });
-      },
-    );
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  function signedIn(mustChange: boolean) {
-    setAuth({ mode: "live", signedIn: true, mustChange });
+  async function check() {
+    try {
+      setAuth({ mode: "live", status: await fetchAuthStatus() });
+    } catch {
+      setAuth({ mode: "test" });
+    }
   }
 
-  function passwordChanged() {
-    if (auth.mode === "live") {
-      setAuth({ mode: "live", signedIn: true, mustChange: false });
-    }
+  useEffect(() => {
+    void check();
+  }, []);
+
+  function signedIn() {
+    void check();
   }
 
   async function signOutHere() {
@@ -142,27 +143,52 @@ export function App() {
     }
   }
 
-  const isSignedIn = auth.mode === "test" || (auth.mode === "live" && auth.signedIn);
+  // A finished account may turn the sound back on after PANIC.
+  const isSignedIn =
+    auth.mode === "test" ||
+    (auth.mode === "live" && auth.status.signedIn && !auth.status.mustChange && !auth.status.needsRecovery);
+
+  function screen() {
+    if (auth.mode === "checking") {
+      return (
+        <main className="login">
+          <p className="hint">Loading...</p>
+        </main>
+      );
+    }
+    if (auth.mode === "test") {
+      return app("superadmin", true);
+    }
+    const status = auth.status;
+    if (status.setupNeeded) {
+      return <Setup status={status} onDone={signedIn} />;
+    }
+    if (!status.signedIn) {
+      const login = <Login onSignedIn={signedIn} />;
+      // A zone address the admin opened works without a sign-in.
+      return isZonePath(path) ? <GuestZone key={path} link={path.slice(1)} login={login} /> : login;
+    }
+    if (status.mustChange || status.needsRecovery) {
+      return <Setup status={status} onDone={signedIn} onSignOut={signOutHere} />;
+    }
+    return app(status.role, false);
+  }
+
+  function app(role: Role, demo: boolean) {
+    return (
+      <RoleContext.Provider value={role}>
+        <StoreProvider demo={demo}>
+          <Shell path={path} />
+        </StoreProvider>
+      </RoleContext.Provider>
+    );
+  }
 
   return (
     <>
       {/* Outside every screen branch, so it is always there. */}
       <PanicButton signedIn={isSignedIn} />
-      {auth.mode === "checking" ? (
-        <main className="login">
-          <p className="hint">Loading...</p>
-        </main>
-      ) : !isSignedIn && auth.mode === "live" && isZonePath(path) ? (
-        <GuestZone key={path} link={path.slice(1)} login={<Login onSignedIn={signedIn} />} />
-      ) : !isSignedIn ? (
-        <Login onSignedIn={signedIn} />
-      ) : auth.mode === "live" && auth.mustChange ? (
-        <ChangePassword forced onDone={passwordChanged} onSignOut={signOutHere} />
-      ) : (
-        <StoreProvider demo={auth.mode === "test"}>
-          <Shell path={path} />
-        </StoreProvider>
-      )}
+      {screen()}
     </>
   );
 }

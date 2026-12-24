@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { groupLevel, groupMuted, zoneStatus } from "../live";
+import { useCan } from "../role";
 import { useStore } from "../store";
 import { LevelSlider, Link, MuteButton } from "../ui";
 
 export function Zones() {
   const store = useStore();
+  const admin = useCan("admin");
+  const userPlus = useCan("userplus");
   const [linking, setLinking] = useState(false);
   const [linkName, setLinkName] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
@@ -24,19 +27,21 @@ export function Zones() {
     <section className="screen">
       <header className="screen-head">
         <h1>Zones</h1>
-        {store.zones.length > 1 ? (
+        {userPlus && store.zones.length > 1 ? (
           <button type="button" className="button" onClick={() => setLinking(true)}>
             Link zones
           </button>
         ) : null}
-        <Link to="/places" className="button">
-          Add zone
-        </Link>
+        {admin ? (
+          <Link to="/places" className="button">
+            Add zone
+          </Link>
+        ) : null}
       </header>
 
       {store.zones.length === 0 ? (
         <p className="hint">
-          No zones yet. <Link to="/places">Add a zone in Places</Link>.
+          No zones yet. {admin ? <Link to="/places">Add a zone in Places</Link> : "Ask an admin to add one"}.
         </p>
       ) : (
         <ul className="list">
