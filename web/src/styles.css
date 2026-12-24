@@ -20,6 +20,10 @@
   --accent-soft: #fbe9e1;
   --ok: #1b7a4b;
   --bang: #9a3412;
+  /* PANIC only: white text reads on it in light and dark. */
+  --danger: #c4161c;
+  /* Room kept free at the top for the PANIC button. */
+  --panic-space: 60px;
 
   /* Elevation and shape */
   --shadow-sm: 0 1px 2px rgb(15 15 16 / 5%);
@@ -106,6 +110,7 @@ select {
 
 .content {
   flex: 1;
+  padding-top: var(--panic-space);
   padding-bottom: calc(var(--nav-height) + 24px + env(safe-area-inset-bottom));
 }
 
@@ -1057,6 +1062,67 @@ select {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* ---- PANIC: top right on every screen, above modals. ---- */
+.panic {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  left: calc(12px + env(safe-area-inset-left));
+  z-index: 100;
+  display: flex;
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.panic > * {
+  pointer-events: auto;
+}
+
+.panic button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--r-md);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+
+.panic-button {
+  background: var(--danger);
+  color: #ffffff;
+  letter-spacing: 0.06em;
+}
+
+.panic button.panic-resume {
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.panic-status {
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: var(--shadow);
+}
+
+/* A narrow screen puts the PANIC message on a second row. */
+@media (max-width: 560px) {
+  body:has(.panic-status) {
+    --panic-space: 112px;
+  }
+
+  body:has(.panic-status) .login {
+    padding-top: var(--panic-space);
+  }
 }
 
 /* ---- Modals ---- */

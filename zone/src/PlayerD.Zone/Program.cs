@@ -65,6 +65,9 @@ var auth = new AuthStore(
 // Spotify Connect receiver state (now playing from librespot).
 var spotifyZones = new SpotifyZones();
 
+// PANIC: one switch that silences every speaker output.
+var panic = new PanicStore(StateFile("PLAYERD_PANIC_FILE", "panic"));
+
 // Dante stream sizes. Inputs are the sources into the zone; the speaker
 // outputs come from the zone channel count.
 var inputs = int.TryParse(builder.Configuration["PLAYERD_INPUTS"], out var parsedInputs)
@@ -98,7 +101,7 @@ var receivers = new Receivers(
     builder.Configuration["PLAYERD_AIRPLAY"] == "1",
     app.Logger);
 
-var mixer = new MixerEngine(mixerStore, levelsStore, currentLayout, app.Logger, receivers);
+var mixer = new MixerEngine(mixerStore, levelsStore, currentLayout, app.Logger, receivers, panic);
 mixer.Start();
 app.Lifetime.ApplicationStopping.Register(() => { mixer.Stop(); receivers.Dispose(); });
 
@@ -117,6 +120,9 @@ app.Use(async (context, next) =>
     var open = !path.StartsWithSegments("/api")
         || path.StartsWithSegments("/api/auth")
         || path.StartsWithSegments("/api/health")
+        // PANIC works from every screen, also before sign-in. Turning
+        // the sound back on checks the session in its own handler.
+        || path.StartsWithSegments("/api/panic")
         // librespot's event script runs on this machine and has no session.
         || (path == "/api/spotify/event"
             && context.Connection.RemoteIpAddress is { } remote
@@ -146,6 +152,36 @@ app.Use(async (context, next) =>
 
 // The user and user group calls run after the check above.
 app.MapUsers(auth);
+
+// ---- PANIC ----
+
+app.MapGet("/api/panic", () => Results.Ok(new { active = panic.Active }));
+
+// Open on purpose: anyone who can reach the page can stop the sound.
+app.MapPost("/api/panic", (HttpContext context) =>
+{
+    try
+    {
+        panic.Set(true);
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+    {
+        // The sound is stopped; only the restart memory is missing.
+        app.Logger.LogError(ex, "PANIC could not be saved; it will not survive a restart");
+    }
+    app.Logger.LogWarning("PANIC pressed from {Address}: all sound stopped", context.Connection.RemoteIpAddress);
+    return Results.Ok(new { active = true });
+});
+
+app.MapDelete("/api/panic", (HttpContext context) =>
+{
+    if (auth.Who(context.Request.Cookies[AuthStore.CookieName]) is not { MustChange: false, NeedsRecovery: false })
+    {
+        return Results.Json(new { error = "Sign in first." }, statusCode: 401);
+    }
+    panic.Set(false);
+    return Results.Ok(new { active = false });
+});
 
 // GET /api/zone – returns the current zone settings (app state or YAML seed).
 app.MapGet("/api/zone", () => Results.Ok(zoneStore.Current));

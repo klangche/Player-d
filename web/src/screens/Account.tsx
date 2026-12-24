@@ -214,22 +214,14 @@ export function Setup({ status, onDone, onSignOut }: { status: AuthStatus; onDon
   );
 }
 
-export function Login({
-  live,
-  onSignedIn,
-}: {
-  /** true = the zone app answers and checks the password. */
-  live: boolean;
-  onSignedIn: () => void;
-}) {
+export function Login({ onSignedIn }: { onSignedIn: () => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [forgot, setForgot] = useState(false);
   const { error, busy, submit } = useSubmit();
 
   const save = submit(async () => {
-    if (live) await signIn(username, password);
-    else if (password.length === 0) throw new Error("Type any password to see the demo.");
+    await signIn(username, password);
     onSignedIn();
   });
 
@@ -244,13 +236,10 @@ export function Login({
         <button type="submit" className="button primary wide" disabled={busy}>
           {busy ? "Signing in..." : "Sign in"}
         </button>
-        {live ? (
-          <button type="button" className="button wide" onClick={() => setForgot(true)} disabled={busy}>
-            Forgot password or username
-          </button>
-        ) : null}
+        <button type="button" className="button wide" onClick={() => setForgot(true)} disabled={busy}>
+          Forgot password or username
+        </button>
       </form>
-      {live ? null : <p className="hint">Demo: the zone app does not answer, so any password works and nothing is stored.</p>}
     </Page>
   );
 }

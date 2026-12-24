@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchAuthStatus, signOut, type AuthStatus, type Role } from "./api";
+import { PanicButton } from "./PanicButton";
 import { RoleContext, useCan } from "./role";
 import { StoreProvider, useStore } from "./store";
 import { Link, NavIcon, usePath } from "./ui";
@@ -11,12 +12,10 @@ import { Patch } from "./screens/Patch";
 import { Settings } from "./screens/Settings";
 import { Login, Setup } from "./screens/Account";
 
-const SESSION_KEY = "pd-test-login";
-
 type Auth =
   | { mode: "checking" }
-  /** The zone app does not answer: demo data, for the README screenshots. */
-  | { mode: "test"; signedIn: boolean }
+  /** The zone app does not answer: demo data, for screenshots. Nothing to sign in to. */
+  | { mode: "test" }
   | { mode: "live"; status: AuthStatus };
 
 function Screen({ path }: { path: string }) {
@@ -118,7 +117,7 @@ export function App() {
     try {
       setAuth({ mode: "live", status: await fetchAuthStatus() });
     } catch {
-      setAuth({ mode: "test", signedIn: sessionStorage.getItem(SESSION_KEY) === "1" });
+      setAuth({ mode: "test" });
     }
   }
 
@@ -127,11 +126,6 @@ export function App() {
   }, []);
 
   function signedIn() {
-    if (auth.mode === "test") {
-      sessionStorage.setItem(SESSION_KEY, "1");
-      setAuth({ mode: "test", signedIn: true });
-      return;
-    }
     void check();
   }
 
@@ -143,6 +137,11 @@ export function App() {
     }
   }
 
+  // A finished account may turn the sound back on after PANIC.
+  const isSignedIn =
+    auth.mode === "test" ||
+    (auth.mode === "live" && auth.status.signedIn && !auth.status.mustChange && !auth.status.needsRecovery);
+
   function screen() {
     if (auth.mode === "checking") {
       return (
@@ -152,14 +151,14 @@ export function App() {
       );
     }
     if (auth.mode === "test") {
-      return auth.signedIn ? app("superadmin", true) : <Login live={false} onSignedIn={signedIn} />;
+      return app("superadmin", true);
     }
     const status = auth.status;
     if (status.setupNeeded) {
       return <Setup status={status} onDone={signedIn} />;
     }
     if (!status.signedIn) {
-      return <Login live onSignedIn={signedIn} />;
+      return <Login onSignedIn={signedIn} />;
     }
     if (status.mustChange || status.needsRecovery) {
       return <Setup status={status} onDone={signedIn} onSignOut={signOutHere} />;
@@ -177,5 +176,11 @@ export function App() {
     );
   }
 
-  return screen();
+  return (
+    <>
+      {/* Outside every screen branch, so it is always there. */}
+      <PanicButton signedIn={isSignedIn} />
+      {screen()}
+    </>
+  );
 }
