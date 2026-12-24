@@ -1,0 +1,107 @@
+# Pull requests: test and, when a native component changes, build, push
+# nothing.
+# Push to dev: publish a GitHub pre-release (`<version>-beta.<run>`) with the
+# native component files.
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+# Pushes to dev publish in order; a second push waits for the first.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      beta: ${{ steps.v.outputs.beta }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: echo "beta=$(cat VERSION)-beta.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+  test:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test.yml
+
+  # The native build is slow and the repository is private, so both builds
+  # count against the included minutes. On pull requests it runs only when a
+  # component source, its refs or scripts, or its workflow changes. Pushes to
+  # dev and releases always build it, because they attach the files.
+  native-changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      needed: ${{ steps.diff.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: diff
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          if ! git fetch --no-tags --depth=1 origin "$BASE"; then
+            echo "Could not fetch $BASE; building the components." >&2
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --quiet FETCH_HEAD HEAD -- \
+              .github/workflows/native.yml \
+              scripts/build-native.sh \
+              scripts/native-refs.sh \
+              scripts/build-deb.sh \
+              scripts/build-iso.sh \
+              scripts/test-iso.sh \
+              packaging \
+              install; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  native:
+    needs: [version, native-changes]
+    # always() is needed because native-changes is skipped on a push to dev.
+    if: always() && (github.event_name == 'push' || needs.native-changes.outputs.needed == 'true')
+    uses: ./.github/workflows/native.yml
+    with:
+      version: ${{ needs.version.outputs.beta }}
+
+  prerelease:
+    # native-changes is skipped on a push, and without !cancelled() GitHub
+    # then skips every job after it, so no beta got its files.
+    if: >-
+      !cancelled() && github.event_name == 'push' && needs.version.result == 'success'
+      && needs.test.result == 'success' && needs.native.result == 'success'
+    needs: [version, test, native]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: deb-*
+          merge-multiple: true
+          path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: iso-*
+          merge-multiple: true
+          path: assets
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.version.outputs.beta }}
+        run: gh release create "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --generate-notes

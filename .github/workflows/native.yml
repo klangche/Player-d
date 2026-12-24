@@ -1,0 +1,137 @@
+# Reusable: build the native components (Inferno, Statime, librespot,
+# shairport-sync, nqptp) for amd64 and arm64 and keep them as build
+# artifacts. The beta pre-release and the release attach them as release
+# assets. Each architecture builds on a runner of its own architecture, so no
+# cross-compilation is needed. The refs come from scripts/native-refs.sh, the
+# same file the installer uses.
+name: Native components
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version put into the file names
+        type: string
+        required: true
+
+jobs:
+  # Built in a Debian 12 container, so the files run on Debian 12 (the ISO).
+  # A build on the Ubuntu runner itself needs a newer glibc than Debian has.
+  native:
+    name: Native components (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    container: debian:bookworm
+    strategy:
+      # One architecture failing must not hide the result of the other.
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl build-essential git pkg-config autoconf automake libtool \
+            libasound2-dev libssl-dev libavahi-client-dev libsoxr-dev \
+            libpopt-dev libconfig-dev libplist-dev libsodium-dev \
+            libgcrypt-dev uuid-dev libavutil-dev libavcodec-dev \
+            libavformat-dev libswresample-dev xxd
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            /tmp/player-d-native
+          key: native-bookworm-${{ matrix.arch }}-${{ hashFiles('scripts/native-refs.sh') }}
+      - name: Build the components
+        env:
+          PLATFORM: ${{ matrix.arch }}
+        run: scripts/build-native.sh "${{ inputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.arch }}
+          path: dist/native/*
+          if-no-files-found: error
+
+  deb:
+    name: Debian package (${{ matrix.arch }})
+    needs: native
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            nfpm_arch: x86_64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            nfpm_arch: arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-${{ matrix.arch }}
+          path: dist/native
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install nfpm
+        run: |
+          curl -fsSL "https://github.com/goreleaser/nfpm/releases/download/v2.41.0/nfpm_2.41.0_Linux_${{ matrix.nfpm_arch }}.tar.gz" \
+            | sudo tar xz -C /usr/local/bin nfpm
+      - name: Build the Debian package
+        env:
+          PLATFORM: ${{ matrix.arch }}
+        run: scripts/build-deb.sh "${{ inputs.version }}" dist/native
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.arch }}
+          path: dist/deb/*.deb
+          if-no-files-found: error
+
+  # One installer ISO for a VM and for a physical PC (amd64), then a real
+  # install of it in a VM.
+  image:
+    name: Installer ISO (amd64)
+    needs: deb
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: deb-amd64
+          path: dist/deb
+      - name: Install image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorriso qemu-system-x86 qemu-utils
+          sudo chmod a+rw /dev/kvm
+      - name: Build the ISO
+        run: |
+          # nfpm writes a Debian version (0.3.0-beta.77 -> 0.3.0~beta.77), so
+          # take the package name from the build output.
+          deb=$(ls dist/deb/player-d-zone_*_amd64.deb | head -1)
+          scripts/build-iso.sh "${{ inputs.version }}" "$deb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iso-amd64
+          path: dist/iso/*.iso
+          compression-level: 0
+          if-no-files-found: error
+      - name: Install the ISO in a VM
+        run: scripts/test-iso.sh dist/iso/*.iso

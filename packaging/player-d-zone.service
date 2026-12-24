@@ -1,0 +1,22 @@
+[Unit]
+Description=Player-d zone
+After=network-online.target avahi-daemon.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=player-d
+Group=player-d
+EnvironmentFile=/etc/player-d/zone.env
+ExecStart=/usr/bin/player-d-zone-start
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+AmbientCapabilities=CAP_NET_ADMIN CAP_SYS_NICE CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_SYS_NICE CAP_NET_BIND_SERVICE
+LimitMEMLOCK=infinity
+StateDirectory=player-d
+LogsDirectory=player-d
+
+[Install]
+WantedBy=multi-user.target

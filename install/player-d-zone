@@ -1,0 +1,93 @@
+#!/bin/sh
+# player-d-zone: one zone on a VM, LXC container or bare-metal host.
+#
+#   player-d-zone          start the zone (the systemd unit runs the start script)
+#   player-d-zone doctor   check the host and print pass or FAIL per check
+#   player-d-zone setup    write /etc/player-d/zone.env from questions
+set -eu
+
+prefix="${PLAYERD_PREFIX:-/usr/lib/player-d}"
+env_file="${PLAYERD_ENV_FILE:-/etc/player-d/zone.env}"
+
+ask() {
+    # ask <prompt> <default> -> sets $answer
+    printf '%s [%s]: ' "$1" "$2"
+    answer=""
+    read -r answer || true
+    answer="${answer:-$2}"
+}
+
+# fresh <state folder>: nothing set up in the web page yet.
+fresh() {
+    if [ -r "$1/places.json" ]; then
+        [ "$(grep -o '"Slug"' "$1/places.json" | wc -l)" -eq 1 ] || return 1
+        grep -q '"Building":""' "$1/places.json" || return 1
+    fi
+    if [ -r "$1/dante.json" ]; then
+        grep -Eq '"Patch": *\[\]' "$1/dante.json" || return 1
+    fi
+}
+
+setup() {
+    ask "Zone name" "Zone"; name="$answer"
+    ask "Dante device name" "pd-zone"; dante="$answer"
+    ask "Dante network interface" "eth0"; nic="$answer"
+    ask "Speaker channels (TX)" "2"; channels="$answer"
+    ask "Dante inputs (RX)" "2"; inputs="$answer"
+    ask "Speaker names, comma separated" "Main"; speakers="$answer"
+
+    mkdir -p "$(dirname "$env_file")"
+    cat > "$env_file" <<EOF
+PLAYERD_PREFIX="$prefix"
+PLAYERD_CONFIG_DIR="/var/lib/player-d"
+PLAYERD_HTTP_PORT="8080"
+PLAYERD_ZONE_NAME="$name"
+PLAYERD_DANTE_NAME="$dante"
+PLAYERD_CHANNELS="$channels"
+PLAYERD_SPEAKERS="$speakers"
+PLAYERD_INPUTS="$inputs"
+PLAYERD_SAMPLE_RATE="48000"
+PLAYERD_DANTE_NIC="$nic"
+PLAYERD_AIRPLAY="${PLAYERD_AIRPLAY:-0}"
+EOF
+    # Values saved by the app win over this file. Drop the saved network
+    # card so the answer above takes effect.
+    state="${PLAYERD_CONFIG_DIR:-/var/lib/player-d}"
+    rm -f "$state/dante-nic"
+    # The other answers only replace saved values on a fresh machine: one
+    # zone with no location and no mapped speakers. Later, the web page
+    # holds them, and replacing them here would orphan what points to them.
+    if fresh "$state"; then
+        rm -f "$state/zone.json" "$state/places.json"
+    else
+        printf 'Zone settings are kept: change names, channels and speakers in the web page.\n'
+    fi
+    printf 'Wrote %s. Apply it: systemctl restart player-d-zone\n' "$env_file"
+}
+
+case "${1:-start}" in
+    setup) setup ;;
+    doctor)
+        shift
+        # Check the card the service uses: the one saved in the web page,
+        # else the env file, else (when missing) the default route's.
+        config_dir="${PLAYERD_CONFIG_DIR:-/var/lib/player-d}"
+        if [ -z "${PLAYERD_DANTE_NIC:-}" ] && [ -r "$env_file" ]; then
+            PLAYERD_DANTE_NIC="$(sed -n 's/^PLAYERD_DANTE_NIC="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$env_file" | tail -n 1)"
+        fi
+        if [ -r "$config_dir/dante-nic" ]; then
+            saved_nic=""
+            IFS= read -r saved_nic < "$config_dir/dante-nic" || true
+            if [ -n "$saved_nic" ]; then
+                PLAYERD_DANTE_NIC="$saved_nic"
+            fi
+        fi
+        PLAYERD_DANTE_NIC="${PLAYERD_DANTE_NIC:-eth0}"
+        if [ ! -e "/sys/class/net/$PLAYERD_DANTE_NIC" ] && command -v ip >/dev/null 2>&1; then
+            found="$(ip -4 route show default | awk '{ print $5; exit }')"
+            PLAYERD_DANTE_NIC="${found:-$PLAYERD_DANTE_NIC}"
+        fi
+        export PLAYERD_DANTE_NIC
+        exec dotnet "$prefix/app/PlayerD.Zone.dll" doctor ;;
+    *) exec /usr/bin/player-d-zone-start ;;
+esac

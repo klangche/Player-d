@@ -1,0 +1,14 @@
+[
+  {"name": "Zones and zone view", "state": "works", "note": "Zones, volume, source and speaker levels from the zone app. Demo data only when the app does not answer."},
+  {"name": "Linked zones", "state": "works", "note": "One volume and mute for several zones; each keeps its balance and still works alone."},
+  {"name": "Buildings, floors, rooms and maps", "state": "works", "note": "Set in Places, with room maps and floor plans."},
+  {"name": "Dante speaker map", "state": "works", "note": "Maps speaker channels to zones and shows the transmit channel to subscribe in Dante Controller."},
+  {"name": "Dante matrix mixer", "state": "works", "note": "Any Dante input to any speaker output, with level and mute."},
+  {"name": "Spotify Connect per zone", "state": "works", "note": "One receiver per zone with now playing. Not yet heard on Dante hardware."},
+  {"name": "AirPlay", "state": "works", "note": "Primary zone only and off by default, because it needs the same clock ports as Dante."},
+  {"name": "Login, network and health", "state": "works", "note": "First-run password, Dante network card selection and /api/health."},
+  {"name": "Dante audio on real hardware", "state": "missing", "note": "Not yet tested."},
+  {"name": "Dante discovery and subscriptions", "state": "missing", "note": "Use Dante Controller."},
+  {"name": "Tidal Connect", "state": "missing", "note": "Not built."},
+  {"name": "License, service restart and log download", "state": "missing", "note": "Not built."}
+]

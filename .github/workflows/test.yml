@@ -1,0 +1,27 @@
+# Reusable: test everything. Tests only; CI builds no image.
+name: Test
+
+on:
+  workflow_call:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet restore zone/src/PlayerD.Zone/PlayerD.Zone.csproj --locked-mode
+      - run: dotnet test zone/tests/PlayerD.Zone.Tests/PlayerD.Zone.Tests.csproj --no-restore --nologo -v q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - working-directory: web
+        run: |
+          npm ci
+          npm test --silent
+          npm run build --silent
+      - run: sh scripts/test-setup.sh

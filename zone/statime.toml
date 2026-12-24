@@ -1,0 +1,20 @@
+# One PTPv1 slave per zone container, clocked by the Dante network.
+# Software timestamps: the container has no PTP hardware clock.
+loglevel = "info"
+
+sdo-id = 0
+domain = 0
+priority1 = 251
+# A Dante network already has a clock leader. Never compete with it.
+slave-only = true
+
+virtual-system-clock = true
+virtual-system-clock-base = "monotonic_raw"
+usrvclock-export = true
+
+[[port]]
+interface = "eth0"
+network-mode = "ipv4"
+hardware-clock = "none"
+
+protocol-version = "PTPv1"
