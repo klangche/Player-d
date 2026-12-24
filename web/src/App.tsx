@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchAuthStatus, signOut } from "./api";
+import { PanicButton } from "./PanicButton";
 import { StoreProvider, useStore } from "./store";
 import { Link, NavIcon, usePath } from "./ui";
 import { Zones } from "./screens/Zones";
@@ -139,6 +140,8 @@ export function App() {
 
   return (
     <>
+      {/* Outside every screen branch, so it is always there. */}
+      <PanicButton signedIn={isSignedIn} />
       {auth.mode === "checking" ? (
         <main className="login">
           <p className="hint">Loading...</p>

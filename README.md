@@ -68,6 +68,8 @@ All screenshots are the real WebGUI with the demo data.
 
 - One VM or LXC container runs the complete system: multiple speakers
   and, in practice, unlimited rooms, floors and zones
+- PANIC button at the top right of every screen, login included: stops
+  all sound at once. A signed-in user turns it back on
 - Buildings, floors, rooms and zones: Building > Floor > Room > Zone.
   Building, floor, room and zone name are required for every new or
   edited zone
