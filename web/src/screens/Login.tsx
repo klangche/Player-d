@@ -1,14 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { signIn } from "../api";
 
-export function Login({
-  live,
-  onSignedIn,
-}: {
-  /** true = the zone app answers and checks the password. */
-  live: boolean;
-  onSignedIn: (mustChange: boolean) => void;
-}) {
+export function Login({ onSignedIn }: { onSignedIn: (mustChange: boolean) => void }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -17,11 +10,7 @@ export function Login({
     event.preventDefault();
     setError(null);
     if (password.length === 0) {
-      setError(live ? "Type the admin password from the log." : "Type any password to see the demo.");
-      return;
-    }
-    if (!live) {
-      onSignedIn(false);
+      setError("Type the admin password from the log.");
       return;
     }
     setBusy(true);
@@ -56,16 +45,8 @@ export function Login({
         </button>
       </form>
       <p className="hint">
-        {live ? (
-          <>
-            The first start makes a password and writes it once in the zone log. The first sign-in asks you to set your
-            own password. Read it on the server with journalctl -u player-d-zone.
-          </>
-        ) : (
-          <>
-            Demo: the zone app does not answer, so any password works and nothing is stored.{" "}
-          </>
-        )}
+        The first start makes a password and writes it once in the zone log. The first sign-in asks you to set your
+        own password. Read it on the server with journalctl -u player-d-zone.
       </p>
     </main>
   );
