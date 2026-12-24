@@ -5,6 +5,7 @@ import { placeComplete } from "../places";
 import { useCan } from "../role";
 import { useStore } from "../store";
 import { LevelSlider, Link, MuteButton } from "../ui";
+import { ShareLink } from "./ShareLink";
 
 function RenameRow({ current, label, onRename }: {
   current: string;
@@ -144,6 +145,8 @@ function ZoneDetail({ zone }: { zone: Zone }) {
             {place && placeComplete(place) ? `${place.building} · ${place.floor} · ${place.room}. ` : "No location set. "}
             The location is set on the Places page.
           </p>
+
+          {admin && !store.demo ? <ShareLink key={zone.slug} path={`/z/${zone.slug}`} /> : null}
         </div>
       </div>
     </section>
@@ -153,6 +156,7 @@ function ZoneDetail({ zone }: { zone: Zone }) {
 function GroupDetail({ group }: { group: ZoneGroup }) {
   const store = useStore();
   const userPlus = useCan("userplus");
+  const admin = useCan("admin");
   const members = store.zonesIn(group.slug);
   const muted = groupMuted(members);
 
@@ -186,6 +190,8 @@ function GroupDetail({ group }: { group: ZoneGroup }) {
           </li>
         ))}
       </ul>
+
+      {admin && !store.demo ? <ShareLink key={group.slug} path={`/g/${group.slug}`} /> : null}
 
       {userPlus ? (
         <>

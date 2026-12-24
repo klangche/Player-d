@@ -1064,6 +1064,31 @@ select {
   gap: 16px;
 }
 
+/* ---- Zone link without sign-in. ---- */
+.list.share {
+  padding: 12px 14px;
+}
+
+.guest-sign-in {
+  margin-top: 28px;
+}
+
+.share label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.share input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+}
+
+.share a {
+  overflow-wrap: anywhere;
+}
+
 /* ---- PANIC: top right on every screen, above modals. ---- */
 .panic {
   position: fixed;

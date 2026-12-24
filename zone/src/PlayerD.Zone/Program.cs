@@ -55,6 +55,9 @@ var mixerStore = new MixerStore(mixerFile);
 var levelsFile = StateFile("PLAYERD_LEVELS_FILE", "levels.json");
 var levelsStore = new LevelsStore(levelsFile);
 
+// What each zone link offers without a sign-in.
+var shareStore = new ShareStore(StateFile("PLAYERD_SHARE_FILE", "share.json"));
+
 // Users, user groups and web sessions.
 var authFile = StateFile("PLAYERD_AUTH_FILE", "auth.json");
 var auth = new AuthStore(
@@ -119,6 +122,8 @@ app.Use(async (context, next) =>
     var path = context.Request.Path;
     var open = !path.StartsWithSegments("/api")
         || path.StartsWithSegments("/api/auth")
+        // Zone links without sign-in; ShareApi checks what is open.
+        || path.StartsWithSegments("/api/public")
         || path.StartsWithSegments("/api/health")
         // PANIC works from every screen, also before sign-in. Turning
         // the sound back on checks the session in its own handler.
@@ -318,7 +323,7 @@ app.MapGet("/api/levels", () => Results.Ok(levelsStore.Current));
 
 // PUT /api/levels – replace the levels and feed the current zone's
 // levels into the audio mixer, so the sliders reach the speakers.
-app.MapPut("/api/levels", (LevelsState state) =>
+LevelsState SaveLevels(LevelsState state)
 {
     var saved = levelsStore.Replace(state);
     var name = zoneStore.Current.Name;
@@ -347,8 +352,21 @@ app.MapPut("/api/levels", (LevelsState state) =>
             Speakers = speakers,
         });
     }
-    return Results.Ok(saved);
-});
+    return saved;
+}
+
+app.MapPut("/api/levels", (LevelsState state) => Results.Ok(SaveLevels(state)));
+
+// ---- Zone links without sign-in ----
+app.MapShare(
+    shareStore,
+    currentLayout,
+    levelsStore,
+    mixerStore,
+    groupStore,
+    spotifyZones,
+    () => receivers.AirPlay?.Running ?? false,
+    state => SaveLevels(state));
 
 // ---- Spotify Connect endpoints ----
 
@@ -396,6 +414,10 @@ app.MapGet("/api/airplay", () =>
     return Results.Ok(new { running, status = running ? "running" : "stopped" });
 });
 
+// A removed zone or linked zone loses its open link.
+void PruneShares() => shareStore.Keep(currentLayout().Zones.Select(zone => $"z/{zone.Slug}")
+    .Concat((groupStore.Current.Groups ?? new List<ZoneGroup>()).Select(group => $"g/{group.Slug}")));
+
 // ---- Linked zones (combined zones) endpoints ----
 
 // GET /api/groups – linked zones and which zone belongs to which group
@@ -405,7 +427,9 @@ app.MapGet("/api/groups", () => Results.Ok(groupStore.Current));
 app.MapPut("/api/groups", (ZoneGroupState state) =>
 {
     var err = groupStore.Replace(state);
-    return err != null ? Results.BadRequest(new { error = err }) : Results.Ok(groupStore.Current);
+    if (err != null) return Results.BadRequest(new { error = err });
+    PruneShares();
+    return Results.Ok(groupStore.Current);
 });
 
 // ---- Places (buildings, floors, rooms, zone layout) endpoints ----
@@ -419,6 +443,7 @@ app.MapPut("/api/places", (PlaceState state) =>
 {
     var err = placeStore.Replace(state);
     if (err != null) return Results.BadRequest(new { error = err });
+    PruneShares();
     // Zones or their order changed: the speaker slots moved.
     mixer.Restart();
     return Results.Ok(placeStore.Current);

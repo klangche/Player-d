@@ -11,12 +11,18 @@ import { ZoneView } from "./screens/ZoneView";
 import { Patch } from "./screens/Patch";
 import { Settings } from "./screens/Settings";
 import { Login, Setup } from "./screens/Account";
+import { GuestZone } from "./screens/GuestZone";
 
 type Auth =
   | { mode: "checking" }
   /** The zone app does not answer: demo data, for screenshots. Nothing to sign in to. */
   | { mode: "test" }
   | { mode: "live"; status: AuthStatus };
+
+/** A zone or linked zone address. */
+function isZonePath(path: string): boolean {
+  return path.startsWith("/z/") || path.startsWith("/g/");
+}
 
 function Screen({ path }: { path: string }) {
   const admin = useCan("admin");
@@ -55,7 +61,7 @@ function Shell({ path }: { path: string }) {
   const admin = useCan("admin");
   const userPlus = useCan("userplus");
   // A zone address is the guest view: no way into setup or settings.
-  const zoneMode = path.startsWith("/z/") || path.startsWith("/g/");
+  const zoneMode = isZonePath(path);
   const problem = [store.placesError, store.levelsError, store.danteError, store.groupsError].find(Boolean);
 
   return (
@@ -158,7 +164,9 @@ export function App() {
       return <Setup status={status} onDone={signedIn} />;
     }
     if (!status.signedIn) {
-      return <Login onSignedIn={signedIn} />;
+      const login = <Login onSignedIn={signedIn} />;
+      // A zone address the admin opened works without a sign-in.
+      return isZonePath(path) ? <GuestZone key={path} link={path.slice(1)} login={login} /> : login;
     }
     if (status.mustChange || status.needsRecovery) {
       return <Setup status={status} onDone={signedIn} onSignOut={signOutHere} />;

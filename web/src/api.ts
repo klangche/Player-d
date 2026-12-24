@@ -638,3 +638,78 @@ export async function saveMixer(state: MixerState, fetcher: typeof fetch = fetch
   if (!response.ok) throw await failure("Save mixer", response);
   return (await response.json()) as MixerState;
 }
+
+/** What one zone link offers without a sign-in. Matches `ZoneShare`. */
+export interface ZoneShare {
+  open: boolean;
+  volume: boolean;
+  sources: boolean;
+  speakers: boolean;
+}
+
+export async function fetchShares(fetcher: typeof fetch = fetch): Promise<Record<string, ZoneShare>> {
+  const response = await fetcher("/api/share");
+  if (!response.ok) throw await failure("Load zone link", response);
+  return (await response.json()) as Record<string, ZoneShare>;
+}
+
+/** `link` is z/<slug> or g/<slug>, like the web address. */
+function linkPath(link: string): string {
+  return link.split("/").map(encodeURIComponent).join("/");
+}
+
+export async function saveShare(link: string, share: ZoneShare, fetcher: typeof fetch = fetch): Promise<ZoneShare> {
+  const response = await fetcher(`/api/share/${linkPath(link)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(share),
+  });
+  if (!response.ok) throw await failure("Save zone link", response);
+  return (await response.json()) as ZoneShare;
+}
+
+export interface GuestLevel extends MixerLevel {
+  id: string;
+  /** Speakers only. */
+  label?: string;
+}
+
+/** A zone as seen without a sign-in. A closed part is null. */
+export interface GuestZone {
+  slug: string;
+  name: string;
+  linked: boolean;
+  track: SpotifyTrack | null;
+  volume: { master: number; muted: boolean } | null;
+  sources: GuestLevel[] | null;
+  speakers: GuestLevel[] | null;
+}
+
+export interface GuestChange {
+  master?: number;
+  muted?: boolean;
+  source?: GuestLevel;
+  speaker?: GuestLevel;
+}
+
+/** null = the link is closed: sign in. */
+export async function fetchGuestZone(link: string, fetcher: typeof fetch = fetch): Promise<GuestZone | null> {
+  const response = await fetcher(`/api/public/${linkPath(link)}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw await failure("Load zone", response);
+  return (await response.json()) as GuestZone;
+}
+
+export async function changeGuestZone(
+  link: string,
+  change: GuestChange,
+  fetcher: typeof fetch = fetch,
+): Promise<GuestZone> {
+  const response = await fetcher(`/api/public/${linkPath(link)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(change),
+  });
+  if (!response.ok) throw await failure("Change zone", response);
+  return (await response.json()) as GuestZone;
+}
