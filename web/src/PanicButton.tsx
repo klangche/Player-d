@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fetchPanic, setPanic, type PanicState } from "./api";
 
 /** How often a page checks whether someone else pressed PANIC. */
@@ -14,14 +14,17 @@ export function PanicButton({ page }: { page: string }) {
   /** The zone app's answer for one page; null until the first one. */
   const [answer, setAnswer] = useState<{ page: string; button: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Counts presses, so a check sent before a press cannot undo it. */
+  const presses = useRef(0);
 
   useEffect(() => {
     let alive = true;
-    const check = () =>
-      fetchPanic(page).then(
+    const check = () => {
+      const sent = presses.current;
+      return fetchPanic(page).then(
         (state: PanicState) => {
           if (!alive) return;
-          setActive(state.active);
+          if (sent === presses.current) setActive(state.active);
           setAnswer({ page, button: state.button });
         },
         // No answer: keep what is known. A page never answered shows the
@@ -30,6 +33,7 @@ export function PanicButton({ page }: { page: string }) {
           if (alive) setAnswer((last) => (last?.page === page ? last : { page, button: true }));
         },
       );
+    };
     void check();
     const timer = window.setInterval(check, POLL_MS);
     return () => {
@@ -40,8 +44,11 @@ export function PanicButton({ page }: { page: string }) {
 
   async function change(on: boolean) {
     setError(null);
+    presses.current += 1;
     try {
-      setActive(await setPanic(on));
+      const now = await setPanic(on);
+      presses.current += 1;
+      setActive(now);
     } catch (problem) {
       if (on) {
         setError("PANIC failed: Player-d did not answer. Sound may still be playing.");
