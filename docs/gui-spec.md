@@ -20,11 +20,12 @@ only; no Sonos logo, fonts, icons or wording.
 - Typography: the system sans stack (SF Pro, Segoe UI, system-ui).
   Titles 28/34 px, zone name 19 px, body 17 px, hints 14 px, tabular
   numbers for levels. Weights 400, 550 and 650 carry hierarchy.
-- Color: from `design/tokens.json`. Light and dark themes where cards
+- Color: surface, ink and accent from `design/tokens.json`; the other
+  shades are derived in `styles.css`. Light and dark themes where cards
   share the background color. One accent for active state, primary
   buttons and level fill: `#2c55ba` on light, `#8ca8f2` on dark. Red is
   left to PANIC and errors.
-- Tokens: 4 px grid; radius 16 px cards, 12 px controls, 8 px inputs;
+- Tokens: 4 px grid; radius 16 px cards, 8 px controls and inputs;
   44 px minimum touch target; motion 160 ms `cubic-bezier(0.2, 0.8,
   0.2, 1)`; a 2 px accent focus ring on every control.
 - Signature: the zone card. Album art on the left, the zone name with

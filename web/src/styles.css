@@ -1,5 +1,6 @@
 /* Player-d WebGUI design system (v0.4).
-   Colors come from design/tokens.json (surface, ink, accent, status).
+   Surface, ink, light accent and ok come from design/tokens.json; muted,
+   line, shade and dark values are derived or chosen here.
    Soft light from the top left gives depth (design/PHILOSOPHY.md rules
    29-33): raised cards, pressed tracks. Light and dark follow the system.
    All sizes are px on a 4 px grid. */
@@ -35,7 +36,7 @@
 
   /* Shape: concentric, inner = outer - padding, never under half. */
   --r-lg: 16px;
-  --r-md: 12px;
+  --r-md: 8px;
   --r-sm: 8px;
   --radius: var(--r-lg);
 
@@ -537,7 +538,7 @@ select {
 .level input[type="range"]::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 999px;
-  box-shadow: inset 1px 1px 3px rgb(0 0 0 / 22%);
+  box-shadow: var(--pressed);
   background: linear-gradient(
     to right,
     var(--accent) 0 var(--level, 100%),
@@ -549,6 +550,7 @@ select {
   height: 8px;
   border-radius: 999px;
   background: var(--surface-2);
+  box-shadow: var(--pressed);
 }
 
 .level input[type="range"]::-moz-range-progress {
@@ -1752,7 +1754,7 @@ select {
   overflow: auto;
   border-radius: var(--r-md);
   background: var(--mx-bg);
-  box-shadow: var(--pressed);
+  border: 1px solid var(--mx-line);
   scrollbar-color: var(--mx-copper-dim) var(--mx-bg);
 }
 
@@ -1785,7 +1787,7 @@ select {
   justify-content: flex-start;
   padding-left: 8px;
   font-size: 11px;
-  color: var(--mx-copper-dim);
+  color: var(--mx-dim);
 }
 
 .mixer-out-label.is-sel {
@@ -1817,7 +1819,7 @@ select {
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 0;
   background: transparent;
   box-shadow: inset -1px -1px 0 var(--mx-grid);
   cursor: pointer;
