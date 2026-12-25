@@ -1,6 +1,6 @@
 Type: Changed
 
-Summary: Anyone who sees the PANIC button can also resume the sound. An admin
-can take the buttons off any page in Settings.
+Summary: PANIC is one toggle: press to mute everything, press again to unmute.
+It needs no sign-in, and an admin can take it off any page in Settings.
 
 Breaking: no

@@ -126,7 +126,7 @@ app.Use(async (context, next) =>
         // Zone links without sign-in; ShareApi checks what is open.
         || path.StartsWithSegments("/api/public")
         || path.StartsWithSegments("/api/health")
-        // PANIC and resume need no sign-in. Which pages show the button
+        // PANIC and unmute need no sign-in. Which pages show the button
         // (/api/panic/pages) is an admin setting and is checked below.
         || path == "/api/panic"
         // librespot's event script runs on this machine and has no session.
@@ -184,7 +184,7 @@ app.MapPost("/api/panic", (HttpContext context) =>
 app.MapDelete("/api/panic", (HttpContext context) =>
 {
     panic.Set(false);
-    app.Logger.LogWarning("Sound resumed from {Address}", context.Connection.RemoteIpAddress);
+    app.Logger.LogWarning("PANIC released from {Address}: sound unmuted", context.Connection.RemoteIpAddress);
     return Results.Ok(new { active = false });
 });
 

@@ -40,7 +40,7 @@ export function PanicPages() {
   return (
     <div className="share">
       <p className="hint">
-        Pages that show PANIC and Resume sound. Anyone who sees them can use them, without signing in.
+        Pages that show the PANIC button. Anyone who sees it can mute and unmute, without signing in.
       </p>
       {hidden
         ? pages.map(([page, label]) => (

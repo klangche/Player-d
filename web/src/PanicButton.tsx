@@ -5,9 +5,9 @@ import { fetchPanic, setPanic, type PanicState } from "./api";
 const POLL_MS = 2000;
 
 /**
- * Stops all sound, and turns it back on, without a sign-in. An admin can
- * take the buttons off a page; the "stopped" message still shows there.
- * It only reports "stopped" when the zone app confirms it.
+ * One toggle: press to stop all sound, press again to unmute. No sign-in
+ * needed. An admin can take it off a page; the "stopped" message still
+ * shows there. It only looks pressed when the zone app confirms it.
  */
 export function PanicButton({ page }: { page: string }) {
   const [active, setActive] = useState(false);
@@ -46,7 +46,7 @@ export function PanicButton({ page }: { page: string }) {
       if (on) {
         setError("PANIC failed: Player-d did not answer. Sound may still be playing.");
       } else {
-        setError(problem instanceof Error ? problem.message : "Resume sound failed.");
+        setError(problem instanceof Error ? problem.message : "Unmute failed.");
       }
     }
   }
@@ -55,13 +55,16 @@ export function PanicButton({ page }: { page: string }) {
   return (
     <div className="panic">
       {button ? (
-        <button type="button" className="panic-button" onClick={() => void change(true)}>
+        <button
+          type="button"
+          className="panic-button"
+          aria-pressed={active}
+          // The second click of a double click must not unmute again.
+          onClick={(event) => {
+            if (event.detail <= 1) void change(!active);
+          }}
+        >
           PANIC
-        </button>
-      ) : null}
-      {button && active ? (
-        <button type="button" className="panic-resume" onClick={() => void change(false)}>
-          Resume sound
         </button>
       ) : null}
       {error || active ? (

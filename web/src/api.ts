@@ -305,13 +305,13 @@ export async function savePanicPage(page: string, button: boolean, fetcher: type
   return ((await response.json()) as { hidden: string[] }).hidden;
 }
 
-/** true stops all sound; false turns it back on. Neither needs a sign-in. */
+/** true stops all sound; false unmutes. Neither needs a sign-in. */
 export async function setPanic(active: boolean, fetcher: typeof fetch = fetch): Promise<boolean> {
   const response = await fetcher("/api/panic", {
     method: active ? "POST" : "DELETE",
     signal: AbortSignal.timeout(5000),
   });
-  if (!response.ok) throw await failure(active ? "PANIC" : "Resume sound", response);
+  if (!response.ok) throw await failure(active ? "PANIC" : "Unmute", response);
   return ((await response.json()) as { active?: boolean }).active === true;
 }
 

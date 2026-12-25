@@ -274,12 +274,13 @@ Cards, each saved on its own:
 - It mutes every speaker output, on top of the zone levels and mutes.
   Levels changed while it is on are saved and apply when the sound is
   back. A zone or speaker muted on its own stays muted.
-- Resume sound shows next to it and needs no sign-in either.
-- An admin picks in Settings which pages have the two buttons: sign in,
-  each menu page and each zone link. A page without them still says that
-  all sound is stopped. This hides the buttons; it does not lock the API.
+- It is one toggle: it stays pressed while the sound is stopped, and a
+  second press unmutes. The second click of a double click is ignored.
+- An admin picks in Settings which pages have the button: sign in,
+  each menu page and each zone link. A page without it still says that
+  all sound is stopped. This hides the button; it does not lock the API.
 - It stays on after a restart or a power cut.
-- API: `GET` (`?page=`), `POST` (stop) and `DELETE` (resume)
+- API: `GET` (`?page=`), `POST` (stop) and `DELETE` (unmute)
   `/api/panic`; `GET` and `PUT` `/api/panic/pages` (admin).
 
 ## 8. State and API boundary

@@ -21,7 +21,7 @@ public sealed class PanicStore
 
     public void Set(bool active)
     {
-        // A press and a resume at the same moment must not cross.
+        // A press and an unmute at the same moment must not cross.
         lock (_gate)
         {
             if (active)
