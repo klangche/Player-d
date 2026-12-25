@@ -269,15 +269,19 @@ Cards, each saved on its own:
 
 ### PANIC
 
-- A red PANIC button sits at the top right of every screen, the login
-  and first-password screens included. It needs no sign-in.
+- A red PANIC button sits at the top right of every page, the login page
+  and the zone links included. It needs no sign-in.
 - It mutes every speaker output, on top of the zone levels and mutes.
   Levels changed while it is on are saved and apply when the sound is
   back. A zone or speaker muted on its own stays muted.
-- Only a signed-in user sees Resume sound and can turn the sound on.
+- It is one toggle: it stays pressed while the sound is stopped, and a
+  second press unmutes. The second click of a double click is ignored.
+- An admin picks in Settings which pages have the button: sign in,
+  each menu page and each zone link. A page without it still says that
+  all sound is stopped. This hides the button; it does not lock the API.
 - It stays on after a restart or a power cut.
-- API: `GET`, `POST` (stop) and `DELETE` (resume, needs a session)
-  `/api/panic`.
+- API: `GET` (`?page=`), `POST` (stop) and `DELETE` (unmute)
+  `/api/panic`; `GET` and `PUT` `/api/panic/pages` (admin).
 
 ## 8. State and API boundary
 

@@ -272,20 +272,46 @@ export async function signOutAll(fetcher: typeof fetch = fetch): Promise<void> {
   if (!response.ok) throw await failure("Sign out", response);
 }
 
-/** true = PANIC is on and every speaker output is silent. */
-export async function fetchPanic(fetcher: typeof fetch = fetch): Promise<boolean> {
-  const response = await fetcher("/api/panic", { signal: AbortSignal.timeout(5000) });
-  if (!response.ok) throw await failure("Check PANIC", response);
-  return ((await response.json()) as { active?: boolean }).active === true;
+/** `active`: PANIC is on. `button`: this page shows the PANIC button. */
+export interface PanicState {
+  active: boolean;
+  button: boolean;
 }
 
-/** true stops all sound (no sign-in needed); false turns it back on. */
+/** `page` is login, zones, mixer, places, speakers, settings, z/<slug> or g/<slug>. */
+export async function fetchPanic(page: string, fetcher: typeof fetch = fetch): Promise<PanicState> {
+  const response = await fetcher(`/api/panic?page=${encodeURIComponent(page)}`, {
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw await failure("Check PANIC", response);
+  const body = (await response.json()) as Partial<PanicState>;
+  return { active: body.active === true, button: body.button !== false };
+}
+
+/** The pages an admin took the PANIC button away from. */
+export async function fetchPanicHidden(fetcher: typeof fetch = fetch): Promise<string[]> {
+  const response = await fetcher("/api/panic/pages");
+  if (!response.ok) throw await failure("Load PANIC pages", response);
+  return ((await response.json()) as { hidden: string[] }).hidden;
+}
+
+export async function savePanicPage(page: string, button: boolean, fetcher: typeof fetch = fetch): Promise<string[]> {
+  const response = await fetcher("/api/panic/pages", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ page, button }),
+  });
+  if (!response.ok) throw await failure("Save PANIC pages", response);
+  return ((await response.json()) as { hidden: string[] }).hidden;
+}
+
+/** true stops all sound; false unmutes. Neither needs a sign-in. */
 export async function setPanic(active: boolean, fetcher: typeof fetch = fetch): Promise<boolean> {
   const response = await fetcher("/api/panic", {
     method: active ? "POST" : "DELETE",
     signal: AbortSignal.timeout(5000),
   });
-  if (!response.ok) throw await failure(active ? "PANIC" : "Resume sound", response);
+  if (!response.ok) throw await failure(active ? "PANIC" : "Unmute", response);
   return ((await response.json()) as { active?: boolean }).active === true;
 }
 

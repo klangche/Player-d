@@ -17,6 +17,7 @@ import {
   type ZoneSettings,
 } from "../api";
 import { useStore } from "../store";
+import { PanicPages } from "./PanicPages";
 import { ChangePassword } from "./ChangePassword";
 import { Recovery } from "./Recovery";
 import { Users } from "./Users";
@@ -192,6 +193,9 @@ export function Settings() {
 
       {admin ? (
         <>
+          <Card title="PANIC button">
+            <PanicPages />
+          </Card>
 
           <Card title="Network">
             {networkError ? (

@@ -6,7 +6,7 @@ namespace PlayerD.Zone.Tests;
 
 public class PanicApiTests
 {
-    private record Panic(bool Active);
+    private record Panic(bool Active, bool Button);
 
     [Fact]
     public async Task Anyone_can_stop_the_sound_without_signing_in()
@@ -22,41 +22,67 @@ public class PanicApiTests
     }
 
     [Fact]
-    public async Task Sound_stays_stopped_for_a_caller_without_a_session()
+    public async Task Anyone_can_turn_the_sound_back_on()
     {
         using var app = new ZoneAppFactory();
         var client = app.CreateClient();
-        await client.PostAsync("/api/panic", null);
-
-        var response = await client.DeleteAsync("/api/panic");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.True((await client.GetFromJsonAsync<Panic>("/api/panic"))!.Active);
-    }
-
-    [Fact]
-    public async Task An_account_that_is_not_set_up_cannot_turn_the_sound_on()
-    {
-        using var app = new ZoneAppFactory();
-        await app.CreateSignedInClient().PostAsJsonAsync("/api/users", new { username = "anna", password = "temporary-pass-1" });
-        var client = app.CreateClient();
-        ZoneAppFactory.Keep(client, await client.PostAsJsonAsync("/api/auth/login", new { username = "anna", password = "temporary-pass-1" }));
-        await client.PostAsync("/api/panic", null);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.DeleteAsync("/api/panic")).StatusCode);
-    }
-
-    [Fact]
-    public async Task A_signed_in_user_turns_the_sound_back_on()
-    {
-        using var app = new ZoneAppFactory();
-        var client = app.CreateSignedInClient();
         await client.PostAsync("/api/panic", null);
 
         var response = await client.DeleteAsync("/api/panic");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.False((await client.GetFromJsonAsync<Panic>("/api/panic"))!.Active);
+    }
+
+    [Fact]
+    public async Task An_admin_takes_the_button_off_one_page_and_puts_it_back()
+    {
+        using var app = new ZoneAppFactory();
+        var admin = app.CreateSignedInClient();
+        var guest = app.CreateClient();
+
+        (await admin.PutAsJsonAsync("/api/panic/pages", new { page = "login", button = false })).EnsureSuccessStatusCode();
+
+        Assert.False((await guest.GetFromJsonAsync<Panic>("/api/panic?page=login"))!.Button);
+        Assert.True((await guest.GetFromJsonAsync<Panic>("/api/panic?page=zones"))!.Button);
+        (await admin.PutAsJsonAsync("/api/panic/pages", new { page = "login", button = true })).EnsureSuccessStatusCode();
+        Assert.True((await guest.GetFromJsonAsync<Panic>("/api/panic?page=login"))!.Button);
+    }
+
+    [Fact]
+    public async Task Only_an_admin_can_take_the_button_away()
+    {
+        using var app = new ZoneAppFactory();
+        var user = app.CreateUserClient("panic-userplus", "userplus");
+
+        var change = new { page = "login", button = false };
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.CreateClient().PutAsJsonAsync("/api/panic/pages", change)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await user.PutAsJsonAsync("/api/panic/pages", change)).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_unknown_page_is_refused()
+    {
+        using var app = new ZoneAppFactory();
+
+        var response = await app.CreateSignedInClient()
+            .PutAsJsonAsync("/api/panic/pages", new { page = "z/nowhere", button = false });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public void A_removed_zone_forgets_its_setting_and_a_fixed_page_keeps_it()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"pd-panic-pages-{Guid.NewGuid():N}");
+        var pages = new PanicPages(path);
+        pages.Set("z/bar", false);
+        pages.Set("login", false);
+
+        pages.Keep(Array.Empty<string>());
+
+        Assert.Equal(new[] { "login" }, new PanicPages(path).Hidden);
     }
 
     [Fact]

@@ -1124,9 +1124,11 @@ select {
   letter-spacing: 0.06em;
 }
 
-.panic button.panic-resume {
+/* Pressed in: sound is stopped. */
+.panic button.panic-button[aria-pressed="true"] {
   background: var(--surface);
-  border: 1px solid var(--line);
+  color: var(--danger);
+  box-shadow: inset 0 0 0 3px var(--danger);
 }
 
 .panic-status {
