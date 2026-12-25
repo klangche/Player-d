@@ -1,36 +1,43 @@
-/* Player-d WebGUI design system (v0.3).
-   Quiet chrome, the album art carries the color, one accent for action
-   and sound. Light and dark follow the system. All sizes are px on a
-   4 px grid; type sizes are the Apple text styles translated for web. */
+/* Player-d WebGUI design system (v0.4).
+   Surface, ink, light accent and ok come from design/tokens.json; muted,
+   line, shade and dark values are derived or chosen here.
+   Soft light from the top left gives depth (design/PHILOSOPHY.md rules
+   29-33): raised cards, pressed tracks. Light and dark follow the system.
+   All sizes are px on a 4 px grid. */
 
 :root {
   color-scheme: light dark;
 
-  /* Surfaces and text */
-  --bg: #f5f4f1;
-  --surface: #ffffff;
-  --surface-2: #f1f0ed;
-  --fg: #0f0f10;
-  --muted: #625f5b;
-  --line: #e7e4df;
+  /* Surfaces and text. Cards share the background; shadows lift them. */
+  --bg: color-mix(in srgb, #f7f8f7 98%, #1f231a);
+  --surface: var(--bg);
+  --surface-2: color-mix(in srgb, var(--bg) 93%, #1f231a);
+  --fg: #1f231a;
+  --muted: #555b4f;
+  --line: color-mix(in srgb, var(--bg) 89%, #1f231a);
 
   /* One accent: primary action, active state, level fill */
-  --accent: #b44118;
+  --accent: #2c55ba;
   --accent-ink: #ffffff;
-  --accent-soft: #fbe9e1;
-  --ok: #1b7a4b;
-  --bang: #9a3412;
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  --ok: #1a7f37;
+  --bang: #b81d28;
   /* PANIC only: white text reads on it in light and dark. */
   --danger: #c4161c;
   /* Room kept free at the top for the PANIC button. */
   --panic-space: 60px;
 
-  /* Elevation and shape */
-  --shadow-sm: 0 1px 2px rgb(15 15 16 / 5%);
-  --shadow: 0 1px 2px rgb(15 15 16 / 5%), 0 10px 30px rgb(15 15 16 / 7%);
-  --r-lg: 22px;
-  --r-md: 14px;
-  --r-sm: 10px;
+  /* Depth: one light source, both shadows derived from the background. */
+  --shade: color-mix(in srgb, var(--bg) 86%, #000);
+  --light: color-mix(in srgb, var(--bg) 20%, #fff);
+  --shadow-sm: 2px 2px 5px var(--shade), -2px -2px 5px var(--light);
+  --shadow: 5px 5px 14px var(--shade), -5px -5px 14px var(--light);
+  --pressed: inset 2px 2px 4px var(--shade), inset -2px -2px 4px var(--light);
+
+  /* Shape: concentric, inner = outer - padding, never under half. */
+  --r-lg: 16px;
+  --r-md: 8px;
+  --r-sm: 8px;
   --radius: var(--r-lg);
 
   /* Motion */
@@ -47,19 +54,17 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e0e0f;
-    --surface: #1a1a1c;
-    --surface-2: #262628;
-    --fg: #f5f4f2;
-    --muted: #a8a5a0;
-    --line: #303032;
-    --accent: #ff8a57;
-    --accent-ink: #1a0d05;
-    --accent-soft: #2a1a12;
+    --bg: #1b1e19;
+    --surface-2: #2a2e27;
+    --fg: #f1f3ee;
+    --muted: #a9aea2;
+    --line: #33372f;
+    --accent: #8ca8f2;
+    --accent-ink: #0c1533;
     --ok: #57d68a;
-    --bang: #fb923c;
-    --shadow-sm: 0 0 0 1px rgb(255 255 255 / 4%);
-    --shadow: 0 0 0 1px rgb(255 255 255 / 4%), 0 14px 34px rgb(0 0 0 / 45%);
+    --bang: #ff8a80;
+    --shade: color-mix(in srgb, var(--bg) 58%, #000);
+    --light: color-mix(in srgb, var(--bg) 94%, #fff);
   }
 }
 
@@ -125,7 +130,6 @@ select {
   padding: 0 8px env(safe-area-inset-bottom);
   background: color-mix(in srgb, var(--surface) 86%, transparent);
   border-top: 1px solid var(--line);
-  box-shadow: 0 -6px 20px rgb(15 15 16 / 5%);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
@@ -214,7 +218,7 @@ select {
     padding: 11px 12px;
     font-size: 15px;
     font-weight: 500;
-    border-radius: 12px;
+    border-radius: var(--r-md);
   }
 
   .rail a svg {
@@ -225,8 +229,8 @@ select {
 
   .rail a.active {
     background: var(--surface);
-    box-shadow: var(--shadow-sm);
-    color: var(--fg);
+    box-shadow: var(--pressed);
+    color: var(--accent);
   }
 
   .rail-foot {
@@ -268,8 +272,8 @@ select {
   gap: 12px;
   padding: 12px 16px;
   background: var(--accent-soft);
-  color: var(--bang);
-  border-bottom: 1px solid color-mix(in srgb, var(--bang) 24%, transparent);
+  color: var(--fg);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
   font-size: 14px;
   line-height: 1.4;
 }
@@ -298,8 +302,9 @@ select {
   min-height: 44px;
   padding: 10px 18px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-md);
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
   font-size: 15px;
   font-weight: 600;
@@ -313,14 +318,13 @@ select {
 }
 
 .button:active {
-  transform: scale(0.98);
+  box-shadow: var(--pressed);
 }
 
 .button.primary {
   background: var(--accent);
   border-color: transparent;
   color: var(--accent-ink);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
 }
 
 .button.primary:hover {
@@ -357,7 +361,7 @@ select {
   height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r-md);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   color: var(--fg);
@@ -391,10 +395,8 @@ select {
 .section-title {
   margin: 30px 0 12px;
   padding: 0 2px;
-  font-size: 13px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 14px;
+  font-weight: 650;
   color: var(--muted);
 }
 
@@ -534,8 +536,9 @@ select {
 }
 
 .level input[type="range"]::-webkit-slider-runnable-track {
-  height: 6px;
+  height: 8px;
   border-radius: 999px;
+  box-shadow: var(--pressed);
   background: linear-gradient(
     to right,
     var(--accent) 0 var(--level, 100%),
@@ -544,13 +547,14 @@ select {
 }
 
 .level input[type="range"]::-moz-range-track {
-  height: 6px;
+  height: 8px;
   border-radius: 999px;
   background: var(--surface-2);
+  box-shadow: var(--pressed);
 }
 
 .level input[type="range"]::-moz-range-progress {
-  height: 6px;
+  height: 8px;
   border-radius: 999px;
   background: var(--accent);
 }
@@ -560,10 +564,10 @@ select {
   -webkit-appearance: none;
   width: 20px;
   height: 20px;
-  margin-top: -7px;
+  margin-top: -6px;
   border: 0;
   border-radius: 50%;
-  background: var(--surface);
+  background: #fff;
   box-shadow: 0 1px 4px rgb(0 0 0 / 28%), inset 0 0 0 1px rgb(0 0 0 / 8%);
   transition: transform var(--fast) var(--ease);
 }
@@ -573,7 +577,7 @@ select {
   height: 20px;
   border: 0;
   border-radius: 50%;
-  background: var(--surface);
+  background: #fff;
   box-shadow: 0 1px 4px rgb(0 0 0 / 28%);
 }
 
@@ -585,7 +589,7 @@ select {
   flex: none;
   min-width: 52px;
   padding: 2px 7px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--surface-2);
   color: var(--fg);
   font-size: 12px;
@@ -606,8 +610,9 @@ select {
   height: 32px;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--fg) 16%, var(--surface));
-  border-radius: 999px;
+  border-radius: var(--r-sm);
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
   color: var(--fg);
   cursor: pointer;
   font-size: 16px;
@@ -959,6 +964,7 @@ select {
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
   background: var(--bg);
+  box-shadow: var(--pressed);
   font-size: 15px;
 }
 
@@ -1113,7 +1119,7 @@ select {
   padding: 0 18px;
   border: 0;
   border-radius: var(--r-md);
-  font-weight: 700;
+  font-weight: 750;
   cursor: pointer;
   box-shadow: var(--shadow);
 }
@@ -1443,8 +1449,8 @@ select {
   padding: 0;
   list-style: none;
   background: var(--surface);
-  border-radius: var(--r-md);
-  box-shadow: var(--shadow-sm);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
 }
 
 .list > li + li {
@@ -1464,6 +1470,22 @@ select {
 .level-row > .level {
   grid-column: 1 / -1;
   grid-row: 2;
+}
+
+/* Each zone is its own raised card. */
+.list:has(> li.zone-row) {
+  display: grid;
+  gap: 16px;
+  background: none;
+  box-shadow: none;
+}
+
+.list > li.zone-row {
+  padding: 16px 20px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 .zone-name,
@@ -1550,6 +1572,10 @@ select {
   font-weight: 600;
 }
 
+.mute:not(.on) {
+  box-shadow: var(--shadow-sm);
+}
+
 .mute.on {
   border-color: transparent;
   background: var(--fg);
@@ -1612,8 +1638,6 @@ select {
   gap: 6px 18px;
   padding-bottom: 6px;
   font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--mx-dim);
 }
 
@@ -1689,9 +1713,7 @@ select {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
   color: var(--mx-dim);
 }
 
@@ -1710,7 +1732,7 @@ select {
   height: 28px;
   padding: 0;
   border: 1px solid var(--mx-line);
-  border-radius: 0;
+  border-radius: 4px;
   background: transparent;
   color: var(--mx-ink);
   cursor: pointer;
@@ -1732,8 +1754,9 @@ select {
 .mixer-matrix-wrap {
   max-height: 52vh;
   overflow: auto;
-  border: 1px solid var(--mx-line);
+  border-radius: var(--r-md);
   background: var(--mx-bg);
+  border: 1px solid var(--mx-line);
   scrollbar-color: var(--mx-copper-dim) var(--mx-bg);
 }
 
@@ -1749,12 +1772,12 @@ select {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
+  height: 28px;
   border-right: 1px solid var(--mx-grid);
   border-bottom: 1px solid var(--mx-grid);
   background: var(--mx-bg);
   color: var(--mx-dim);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -1765,9 +1788,8 @@ select {
   z-index: 4;
   justify-content: flex-start;
   padding-left: 8px;
-  font-size: 9px;
-  letter-spacing: 0.04em;
-  color: var(--mx-copper-dim);
+  font-size: 11px;
+  color: var(--mx-dim);
 }
 
 .mixer-out-label.is-sel {
@@ -1781,11 +1803,11 @@ select {
   top: auto;
   z-index: 3;
   justify-content: flex-start;
-  height: 22px;
+  height: 28px;
   padding-left: 8px;
   border-right: 1px solid var(--mx-line);
   background: var(--mx-bg);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .mixer-in-label.is-sel {
@@ -1795,8 +1817,8 @@ select {
 
 .mixer-cell {
   position: relative;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -1855,7 +1877,7 @@ select {
   max-width: 70ch;
   margin-top: 10px;
   color: var(--mx-dim);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -1867,10 +1889,10 @@ select {
 }
 
 .mixer-panel {
-  padding: 14px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--mx-line);
+  padding: 16px;
+  border-radius: var(--r-lg);
   background: var(--mx-panel);
+  box-shadow: var(--shadow);
 }
 
 .mixer-panel-head {
@@ -1879,9 +1901,7 @@ select {
   gap: 12px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--mx-line);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 12px;
   color: var(--mx-dim);
 }
 
@@ -1906,7 +1926,7 @@ select {
 
 .mixer-pair-sub {
   margin-top: 8px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
   color: var(--mx-dim);
 }
@@ -1928,9 +1948,7 @@ select {
 }
 
 .mixer-level-readout span {
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 12px;
   color: var(--mx-dim);
 }
 
@@ -1992,8 +2010,7 @@ select {
   display: flex;
   justify-content: space-between;
   margin-top: 4px;
-  font-size: 9px;
-  letter-spacing: 0.04em;
+  font-size: 11px;
   color: var(--mx-dim);
 }
 
@@ -2012,9 +2029,7 @@ select {
   background: transparent;
   color: var(--mx-ink);
   font: inherit;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -2058,14 +2073,14 @@ select {
 
 .mixer-note {
   margin-top: 12px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
   color: var(--mx-dim);
 }
 
 .mixer-empty {
   margin-top: 12px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
   color: var(--mx-dim);
 }
@@ -2083,7 +2098,7 @@ select {
   height: 14px;
   padding: 0;
   border: 1px solid var(--mx-line);
-  border-radius: 0;
+  border-radius: 4px;
   background: transparent;
   cursor: pointer;
 }
@@ -2114,9 +2129,7 @@ select {
   justify-content: space-between;
   gap: 8px;
   margin-top: 8px;
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 11px;
   color: var(--mx-dim);
 }
 
@@ -2139,7 +2152,7 @@ select {
   width: 100%;
   padding: 7px 8px;
   border: 1px solid transparent;
-  border-radius: 0;
+  border-radius: 4px;
   background: transparent;
   color: var(--mx-ink);
   font: inherit;
@@ -2169,7 +2182,7 @@ select {
 }
 
 .mixer-route-db {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--mx-copper-hot);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -2179,7 +2192,7 @@ select {
   grid-column: 1;
   overflow: hidden;
   color: var(--mx-dim);
-  font-size: 10px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
