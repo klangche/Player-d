@@ -24,6 +24,15 @@ function isZonePath(path: string): boolean {
   return path.startsWith("/z/") || path.startsWith("/g/");
 }
 
+/** A zone address is its own page, signed in or not. */
+function panicPage(path: string, signingIn: boolean): string {
+  if (isZonePath(path)) return path.slice(1);
+  if (signingIn) return "login";
+  if (path === "/setup/dante") return "speakers";
+  const page = path.slice(1);
+  return ["mixer", "places", "settings"].includes(page) ? page : "zones";
+}
+
 function Screen({ path }: { path: string }) {
   const admin = useCan("admin");
   const userPlus = useCan("userplus");
@@ -143,10 +152,12 @@ export function App() {
     }
   }
 
-  // A finished account may turn the sound back on after PANIC.
-  const isSignedIn =
-    auth.mode === "test" ||
-    (auth.mode === "live" && auth.status.signedIn && !auth.status.mustChange && !auth.status.needsRecovery);
+  // Which page this is, for the admin's per-page PANIC button setting.
+  const signingIn =
+    auth.mode === "checking" ||
+    (auth.mode === "live" &&
+      (!auth.status.signedIn || auth.status.mustChange || auth.status.needsRecovery));
+  const page = panicPage(path, signingIn);
 
   function screen() {
     if (auth.mode === "checking") {
@@ -187,7 +198,7 @@ export function App() {
   return (
     <>
       {/* Outside every screen branch, so it is always there. */}
-      <PanicButton signedIn={isSignedIn} />
+      <PanicButton page={page} />
       {screen()}
     </>
   );

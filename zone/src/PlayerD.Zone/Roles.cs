@@ -33,6 +33,7 @@ public static class Permissions
 {
     public static Role Needed(string method, PathString path)
     {
+        if (path.StartsWithSegments("/api/panic/pages")) return Role.Admin;
         if (path.StartsWithSegments("/api/users") || path.StartsWithSegments("/api/usergroups")) return Role.Admin;
         if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method)) return Role.User;
         if (path.StartsWithSegments("/api/levels")) return Role.User;

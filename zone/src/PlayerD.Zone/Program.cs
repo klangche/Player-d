@@ -70,6 +70,7 @@ var spotifyZones = new SpotifyZones();
 
 // PANIC: one switch that silences every speaker output.
 var panic = new PanicStore(StateFile("PLAYERD_PANIC_FILE", "panic"));
+var panicPages = new PanicPages(StateFile("PLAYERD_PANIC_PAGES_FILE", "panic-pages.json"));
 
 // Dante stream sizes. Inputs are the sources into the zone; the speaker
 // outputs come from the zone channel count.
@@ -125,9 +126,9 @@ app.Use(async (context, next) =>
         // Zone links without sign-in; ShareApi checks what is open.
         || path.StartsWithSegments("/api/public")
         || path.StartsWithSegments("/api/health")
-        // PANIC works from every screen, also before sign-in. Turning
-        // the sound back on checks the session in its own handler.
-        || path.StartsWithSegments("/api/panic")
+        // PANIC and resume need no sign-in. Which pages show the button
+        // (/api/panic/pages) is an admin setting and is checked below.
+        || path == "/api/panic"
         // librespot's event script runs on this machine and has no session.
         || (path == "/api/spotify/event"
             && context.Connection.RemoteIpAddress is { } remote
@@ -160,7 +161,8 @@ app.MapUsers(auth);
 
 // ---- PANIC ----
 
-app.MapGet("/api/panic", () => Results.Ok(new { active = panic.Active }));
+app.MapGet("/api/panic", (string? page) =>
+    Results.Ok(new { active = panic.Active, button = page is null || panicPages.Shows(page) }));
 
 // Open on purpose: anyone who can reach the page can stop the sound.
 app.MapPost("/api/panic", (HttpContext context) =>
@@ -178,14 +180,25 @@ app.MapPost("/api/panic", (HttpContext context) =>
     return Results.Ok(new { active = true });
 });
 
+// Open as well: whoever sees the button may turn the sound back on.
 app.MapDelete("/api/panic", (HttpContext context) =>
 {
-    if (auth.Who(context.Request.Cookies[AuthStore.CookieName]) is not { MustChange: false, NeedsRecovery: false })
-    {
-        return Results.Json(new { error = "Sign in first." }, statusCode: 401);
-    }
     panic.Set(false);
+    app.Logger.LogWarning("Sound resumed from {Address}", context.Connection.RemoteIpAddress);
     return Results.Ok(new { active = false });
+});
+
+app.MapGet("/api/panic/pages", () => Results.Ok(new { hidden = panicPages.Hidden }));
+
+app.MapPut("/api/panic/pages", (PanicPage change) =>
+{
+    var page = change.Page ?? "";
+    if (!PanicPages.Fixed.Contains(page) && !ZoneLinks().Contains(page, StringComparer.OrdinalIgnoreCase))
+    {
+        return Results.NotFound(new { error = "Page not found." });
+    }
+    panicPages.Set(page, change.Button);
+    return Results.Ok(new { hidden = panicPages.Hidden });
 });
 
 // GET /api/zone – returns the current zone settings (app state or YAML seed).
@@ -414,9 +427,16 @@ app.MapGet("/api/airplay", () =>
     return Results.Ok(new { running, status = running ? "running" : "stopped" });
 });
 
-// A removed zone or linked zone loses its open link.
-void PruneShares() => shareStore.Keep(currentLayout().Zones.Select(zone => $"z/{zone.Slug}")
-    .Concat((groupStore.Current.Groups ?? new List<ZoneGroup>()).Select(group => $"g/{group.Slug}")));
+// Every zone and linked zone address: z/<slug> and g/<slug>.
+IEnumerable<string> ZoneLinks() => currentLayout().Zones.Select(zone => $"z/{zone.Slug}")
+    .Concat((groupStore.Current.Groups ?? new List<ZoneGroup>()).Select(group => $"g/{group.Slug}"));
+
+// A removed zone or linked zone loses its open link and button setting.
+void PruneShares()
+{
+    shareStore.Keep(ZoneLinks());
+    panicPages.Keep(ZoneLinks());
+}
 
 // ---- Linked zones (combined zones) endpoints ----
 
