@@ -20,23 +20,21 @@ only; no Sonos logo, fonts, icons or wording.
 - Typography: the system sans stack (SF Pro, Segoe UI, system-ui).
   Titles 28/34 px, zone name 19 px, body 17 px, hints 14 px, tabular
   numbers for levels. Weights 400, 550 and 650 carry hierarchy.
-- Color: a neutral light theme (white surfaces, near-black text) and a
-  dark theme (near-black surfaces). One accent for active state,
-  primary buttons and level fill: `#b44118` on light, `#ff8a57` on
-  dark. Signal green `#1b7a4b` / `#57d68a` for a live speaker. Album
-  art carries the color, not the chrome.
-- Tokens: 4 px grid; radius 22 px cards, 14 px art, 10 px inputs;
+- Color: from `design/tokens.json`. Light and dark themes where cards
+  share the background color. One accent for active state, primary
+  buttons and level fill: `#2c55ba` on light, `#8ca8f2` on dark. Red is
+  left to PANIC and errors.
+- Tokens: 4 px grid; radius 16 px cards, 12 px controls, 8 px inputs;
   44 px minimum touch target; motion 160 ms `cubic-bezier(0.2, 0.8,
   0.2, 1)`; a 2 px accent focus ring on every control.
 - Signature: the zone card. Album art on the left, the zone name with
   three moving bars when it plays, and one dB pill slider. The rest of
   the interface stays quiet around it.
-- Surfaces: rounded cards (16 px radius), no borders, soft shadow in
-  light mode, a subtle elevation step in dark mode. Spacing on a 4 px
-  grid.
-- Controls: wide pill sliders with a filled track and a dB pill that
-  shows the value, 44 px minimum touch targets, and a large centered
-  play/pause button.
+- Surfaces: each zone is its own card. Depth comes from one light
+  source at the top left (`design/PHILOSOPHY.md` rules 29-33): raised
+  cards and buttons, pressed slider tracks, inputs and current page.
+- Controls: rounded-rectangle buttons, wide sliders with a filled track
+  and a dB pill that shows the value, 44 px minimum touch targets.
 - Motion: 150-250 ms ease-out. No motion when the user sets
   `prefers-reduced-motion`.
 - Mobile-first: a single column at 390 px, two columns from 1024 px

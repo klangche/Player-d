@@ -289,7 +289,7 @@ export function Mixer() {
           <div className="mixer-matrix-wrap" ref={matrixRef}>
             <div
               className="mixer-matrix"
-              style={{ gridTemplateColumns: `56px repeat(${outCols.length}, 22px)` }}
+              style={{ gridTemplateColumns: `64px repeat(${outCols.length}, 28px)` }}
               role="group"
               aria-label={`Dante matrix, inputs ${inStart} to ${inEnd}, outputs ${outStart} to ${outEnd}`}
             >
