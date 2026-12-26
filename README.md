@@ -141,7 +141,8 @@ to port 8080.
 
 Native components: CI builds Inferno, Statime, librespot, shairport-sync
 and nqptp for amd64 and arm64 with `scripts/build-native.sh <version>`.
-The files are release assets, named `<name>-<version>-<arch>`.
+They end up inside the packages and the ISO. A release holds the installer
+ISO, the two `.deb` packages and `SHA256SUMS`.
 
 Releases: `VERSION` holds the next version; betas from `dev` are
 `<VERSION>-beta.<n>`. To release, merge `dev` into `main` and run the

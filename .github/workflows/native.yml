@@ -1,7 +1,6 @@
 # Reusable: build the native components (Inferno, Statime, librespot,
 # shairport-sync, nqptp) for amd64 and arm64 and keep them as build
-# artifacts. The beta pre-release and the release attach them as release
-# assets. Each architecture builds on a runner of its own architecture, so no
+# artifacts. They go into the packages and the ISO. Each architecture builds on a runner of its own architecture, so no
 # cross-compilation is needed. The refs come from scripts/native-refs.sh, the
 # same file the installer uses.
 name: Native components

@@ -1,7 +1,7 @@
 # Pull requests: test and, when a native component changes, build, push
 # nothing.
 # Push to dev: publish a GitHub pre-release (`<version>-beta.<run>`) with the
-# native component files.
+# installer ISO and packages.
 name: CI
 
 on:
@@ -98,7 +98,13 @@ jobs:
           path: assets
       # Only what a person installs: the ISO and the two packages. The native
       # programs are inside them.
-      - run: cd assets && sha256sum -- * > SHA256SUMS
+      # GitHub renames "~" to "." on upload, so rename first or the sums miss.
+      - run: |
+          cd assets
+          for f in *~*; do
+              [ ! -e "$f" ] || mv -- "$f" "$(printf '%s' "$f" | tr '~' '.')"
+          done
+          sha256sum -- * > SHA256SUMS
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ needs.version.outputs.beta }}
