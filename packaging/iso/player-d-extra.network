@@ -1,0 +1,17 @@
+# Player-d: wired and USB adapters that /etc/network/interfaces does not name.
+# DHCP, or a 169.254 address when nothing answers, as Dante devices use. The
+# route metric and UseDNS keep the installer's adapter as the way out.
+[Match]
+Type=ether
+Name=en* eth* usb*
+
+[Link]
+RequiredForOnline=no
+
+[Network]
+DHCP=ipv4
+LinkLocalAddressing=ipv4
+
+[DHCPv4]
+RouteMetric=1000
+UseDNS=no

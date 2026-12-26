@@ -1,0 +1,22 @@
+#!/bin/sh
+# Before systemd-networkd starts: leave alone every adapter named in
+# /etc/network/interfaces (the one picked in the installer, and any set up by
+# hand). networkd sets up all other wired and USB adapters.
+#
+#   player-d-net [interfaces-dir] [output-dir]
+set -eu
+
+etc="${1:-/etc/network}"
+out="${2:-/run/systemd/network}"
+
+names="$(cat "$etc"/interfaces "$etc"/interfaces.d/* 2>/dev/null | awk '
+    $1 == "iface" && $2 != "lo" { print $2 }
+    $1 ~ /^(bridge[_-]ports|bond[_-]slaves)$/ { for (i = 2; i <= NF; i++) print $i }
+' | sort -u | tr '\n' ' ')"
+
+mkdir -p "$out"
+rm -f "$out/10-player-d-ifupdown.network"
+if [ -n "$names" ]; then
+    printf '[Match]\nName=%s\n\n[Link]\nUnmanaged=yes\n' "${names% }" > "$out/10-player-d-ifupdown.network"
+    chmod 644 "$out/10-player-d-ifupdown.network"
+fi

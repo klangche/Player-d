@@ -1,2 +1,0 @@
-# Player-d: every physical wired or USB network adapter gets set up.
-ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="1", ENV{DEVTYPE}!="wlan", TEST=="device", TAG+="systemd", ENV{SYSTEMD_WANTS}+="player-d-nic@$name.service"
