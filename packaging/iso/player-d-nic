@@ -1,0 +1,14 @@
+#!/bin/sh
+# Set up a wired or USB network adapter the installer did not configure: DHCP,
+# or a link-local address (169.254) when nothing answers, as Dante devices do.
+# Run by udev for each adapter, at boot and when one is plugged in.
+#
+#   player-d-nic <interface>
+set -eu
+
+nic="${1:?usage: player-d-nic <interface>}"
+# An adapter already named in the network settings is left as it is.
+grep -qsE "^[[:space:]]*iface[[:space:]]+$nic[[:space:]]" /etc/network/interfaces /etc/network/interfaces.d/* && exit 0
+
+printf 'allow-hotplug %s\niface %s inet dhcp\n' "$nic" "$nic" > "/etc/network/interfaces.d/player-d-$nic"
+systemctl start --no-block "ifup@$nic.service"

@@ -22,6 +22,11 @@ memory, a 16 GB disk and a wired network card on the Dante network.
   Use a bridge for the network card, not NAT: Dante needs multicast and
   PTP on the same LAN.
 
+Built-in and USB Ethernet adapters work. Every other wired adapter is set up
+by itself after the install, with DHCP, or a 169.254 address when there is no
+DHCP server. With more than one adapter, pick the Dante one in Settings >
+Network.
+
 The installer asks for language, time zone, network, users, passwords
 and disk. The disk you choose is erased. Leave the root password empty,
 so your user gets `sudo`. (If you set one, use `su -` and leave out

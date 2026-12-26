@@ -53,7 +53,7 @@ dpkg-deb -b "$work/deb" "$work/payload/player-d-zone.deb" >/dev/null
 log "Collecting the libraries the package needs"
 docker run --rm -v "$work/payload:/payload" debian:bookworm sh -euc '
     apt-get update -qq
-    apt-get install -y -qq --no-install-recommends --download-only /payload/player-d-zone.deb libicu72 openssh-server
+    apt-get install -y -qq --no-install-recommends --download-only /payload/player-d-zone.deb libicu72 openssh-server avahi-autoipd
     cp /var/cache/apt/archives/*.deb /payload/debs/
     # The installed system already has this one, tied to the exact version of
     # dbus. Without the new one here, apt removes it and then stops.
@@ -69,7 +69,8 @@ docker run --rm -v "$work/payload:/payload" debian:bookworm sh -euc '
         if ldd "$file" | grep "not found"; then echo "missing libraries: $file" >&2; exit 1; fi
     done
 '
-cp "$repo/packaging/iso/install.sh" "$work/payload/install.sh"
+cp "$repo/packaging/iso/install.sh" "$repo/packaging/iso/player-d-nic" \
+    "$repo/packaging/iso/player-d-nic.rules" "$repo/packaging/iso/player-d-nic@.service" "$work/payload/"
 
 log "Writing the ISO"
 final="$out/player-d-${version}-amd64.iso"

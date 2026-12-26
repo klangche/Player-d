@@ -44,7 +44,7 @@ ANSWERS
     # shows the question or step it stopped at.
     echo 'd-i preseed/early_command string tail -f /var/log/syslog > /dev/ttyS0 2>&1 &'
     # After the real install step, print the zone log to the serial console.
-    printf '%s && printf "%%s\\n" "[Unit]" "After=player-d-zone.service" "[Service]" "ExecStart=/bin/sh -c '\''sleep 40; journalctl -u player-d-zone --no-pager > /dev/ttyS0'\''" "[Install]" "WantedBy=multi-user.target" > /target/etc/systemd/system/pd-test-log.service && in-target systemctl enable pd-test-log.service\n' \
+    printf '%s && printf "%%s\\n" "[Unit]" "After=player-d-zone.service" "[Service]" "ExecStart=/bin/sh -c '\''sleep 40; journalctl -u player-d-zone --no-pager > /dev/ttyS0; ip -4 -o addr > /dev/ttyS0'\''" "[Install]" "WantedBy=multi-user.target" > /target/etc/systemd/system/pd-test-log.service && in-target systemctl enable pd-test-log.service\n' \
         "$(grep '^d-i preseed/late_command' "$repo/packaging/iso/preseed.cfg")"
 } > "$work/http/test.cfg"
 
@@ -83,9 +83,12 @@ if [ -f "$work/failed" ]; then
 fi
 
 echo "Booting the installed disk"
+# A second adapter and a USB one that the installer never saw.
 qemu-system-x86_64 $accel -m 2048 -smp 2 -display none -serial "file:$work/boot.log" \
     -drive "file=$work/disk.qcow2,if=virtio" \
-    -netdev user,id=n0,hostfwd=tcp:127.0.0.1:18080-:8080 -device virtio-net-pci,netdev=n0 &
+    -netdev user,id=n0,hostfwd=tcp:127.0.0.1:18080-:8080 -device virtio-net-pci,netdev=n0 \
+    -netdev user,id=n1,net=10.0.3.0/24 -device virtio-net-pci,netdev=n1 \
+    -device qemu-xhci -netdev user,id=n2,net=10.0.4.0/24 -device usb-net,netdev=n2 &
 vm=$!
 
 i=0
@@ -98,3 +101,7 @@ echo
 sleep 60
 echo "Zone log:"
 grep -a -i -E "player|statime|inferno|dante|fail|error|password" "$work/boot.log" | sed 's/\(password for zone .*: \)[^ ]*/\1***/' | tail -60
+# Both extra adapters must have an address by now.
+for net in 10.0.3 10.0.4; do
+    grep -a -E "inet $net\." "$work/boot.log" || { echo "no address on the adapter in $net.0/24"; exit 1; }
+done

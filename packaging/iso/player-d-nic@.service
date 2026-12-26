@@ -1,0 +1,7 @@
+[Unit]
+Description=Player-d network adapter %I
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/player-d-nic %I
