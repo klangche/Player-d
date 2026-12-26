@@ -48,11 +48,6 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: native-*
-          merge-multiple: true
-          path: assets
-      - uses: actions/download-artifact@v4
-        with:
           pattern: deb-*
           merge-multiple: true
           path: assets
@@ -61,6 +56,9 @@ jobs:
           pattern: iso-*
           merge-multiple: true
           path: assets
+      # Only what a person installs: the ISO and the two packages. The native
+      # programs are inside them.
+      - run: cd assets && sha256sum -- * > SHA256SUMS
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ needs.version.outputs.version }}
