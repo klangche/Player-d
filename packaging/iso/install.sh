@@ -15,4 +15,11 @@ mkdir -p /usr/share/dotnet
 tar -C /usr/share/dotnet -xzf "$here"/dotnet.tar.gz
 ln -sf /usr/share/dotnet/dotnet /usr/bin/dotnet
 systemctl enable player-d-zone.service
+# Network adapters other than the one picked in the installer, USB included.
+install -m 755 "$here"/player-d-net /usr/local/sbin/player-d-net
+install -m 644 "$here"/player-d-extra.network /etc/systemd/network/80-player-d-extra.network
+install -D -m 644 "$here"/player-d-net.conf /etc/systemd/system/systemd-networkd.service.d/player-d.conf
+systemctl enable systemd-networkd.service
+# Nothing has to wait for these adapters, and an unplugged one must not slow boot.
+systemctl disable systemd-networkd-wait-online.service
 rm -rf "$here"

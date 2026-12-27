@@ -22,6 +22,13 @@ memory, a 16 GB disk and a wired network card on the Dante network.
   Use a bridge for the network card, not NAT: Dante needs multicast and
   PTP on the same LAN.
 
+The adapter you pick in the installer is used as you set it up there. Every
+other wired or USB adapter gets DHCP, or a 169.254 address when there is no
+DHCP server. To set one up by hand, add it to `/etc/network/interfaces` and
+restart the machine. With more than one adapter, pick the Dante one in
+Settings > Network. A USB adapter works when Debian 12 has its driver and
+firmware.
+
 The installer asks for language, time zone, network, users, passwords
 and disk. The disk you choose is erased. Leave the root password empty,
 so your user gets `sudo`. (If you set one, use `su -` and leave out

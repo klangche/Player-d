@@ -69,7 +69,9 @@ docker run --rm -v "$work/payload:/payload" debian:bookworm sh -euc '
         if ldd "$file" | grep "not found"; then echo "missing libraries: $file" >&2; exit 1; fi
     done
 '
-cp "$repo/packaging/iso/install.sh" "$work/payload/install.sh"
+for file in install.sh player-d-net player-d-net.conf player-d-extra.network; do
+    cp "$repo/packaging/iso/$file" "$work/payload/$file"
+done
 
 log "Writing the ISO"
 final="$out/player-d-${version}-amd64.iso"
