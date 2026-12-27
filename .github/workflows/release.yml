@@ -1,5 +1,5 @@
 # Owner-run release from main: tags `v<version>` and creates the
-# GitHub release with the native component files. The version is read from
+# GitHub release with the installer ISO and packages. The version is read from
 # the VERSION file.
 name: Release
 
@@ -48,11 +48,6 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: native-*
-          merge-multiple: true
-          path: assets
-      - uses: actions/download-artifact@v4
-        with:
           pattern: deb-*
           merge-multiple: true
           path: assets
@@ -61,6 +56,15 @@ jobs:
           pattern: iso-*
           merge-multiple: true
           path: assets
+      # Only what a person installs: the ISO and the two packages. The native
+      # programs are inside them.
+      # GitHub renames "~" to "." on upload, so rename first or the sums miss.
+      - run: |
+          cd assets
+          for f in *~*; do
+              [ ! -e "$f" ] || mv -- "$f" "$(printf '%s' "$f" | tr '~' '.')"
+          done
+          sha256sum -- * > SHA256SUMS
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ needs.version.outputs.version }}
