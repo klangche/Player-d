@@ -479,12 +479,15 @@ Filled in by the setup pull request. Changed only by the owner.
     too, `<host>:<port>/g/<slug>`. Login and access as of
     2026-12-25, see below.
   - 2026-12-23: install is one ISO that installs a VM or physical
-    hardware. The `.deb` package and `install/install-zone.sh` are for an
-    existing Debian or Ubuntu system.
+    hardware. The `.deb` package (Debian 12) and `install/install-zone.sh`
+    are for an existing system.
+  - One machine now runs a whole site; zones are added in the web page.
+    This replaces "one zone per VM or LXC container" above.
   - 2026-12-24: the first web visit creates the super admin, with three
     recovery questions and a recovery key. Roles: super admin, admin,
     user+, user. `PLAYERD_ADMIN_PASSWORD` is only an optional setup code.
-    Users are stored hashed in `auth.json` in the state folder.
+    Only hashes are stored, in `auth.accounts.json`
+    in the state folder.
   - 2026-12-25: `/api` calls need a session, except health, the auth
     calls, PANIC and unmute (`/api/panic`), what an admin opened on a zone
     link (`/api/public`), and librespot's event call from the machine
