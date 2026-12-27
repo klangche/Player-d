@@ -473,14 +473,27 @@ Filled in by the setup pull request. Changed only by the owner.
   - 2026-12-14: Docker is dropped as a product. Player-d is VM first,
     LXC second; Docker may return later as a developer tool. There is no
     Docker stack, no compose file and no zone image. Install is one zone
-    per VM or LXC container via `install/install-zone.sh`.
+    per VM or LXC container via `install/install-zone.sh` (since 2026-12-23 the ISO is
+    the main way, see below).
     One zone app serves one zone. The Dante name, NIC and channel count
     come from `/etc/player-d/zone.env`; the zone name, speakers and
     levels from the GUI. Adding a zone means one more VM or LXC
     container, not a free slot. Delete asks for the exact zone name.
     Every zone has its
     own web address, and a combined (linked) zone has its own address
-    too, `<host>:<port>/g/<slug>`. Login: the zone app makes a
-    first-run password, prints it once in the log, and stores only
-    hashes in `/config/auth.json`. Every `/api` call except health and
-    the auth calls needs a session.
+    too, `<host>:<port>/g/<slug>`. Login and access as of
+    2026-12-25, see below.
+  - 2026-12-23: install is one ISO that installs a VM or physical
+    hardware. The `.deb` package (Debian 12) and `install/install-zone.sh`
+    are for an existing system.
+  - One machine now runs a whole site; zones are added in the web page.
+    This replaces "one zone per VM or LXC container" above.
+  - 2026-12-24: the first web visit creates the super admin, with three
+    recovery questions and a recovery key. Roles: super admin, admin,
+    user+, user. `PLAYERD_ADMIN_PASSWORD` is only an optional setup code.
+    Only hashes are stored, in `auth.accounts.json`
+    in the state folder.
+  - 2026-12-25: `/api` calls need a session, except health, the auth
+    calls, PANIC and unmute (`/api/panic`), what an admin opened on a zone
+    link (`/api/public`), and librespot's event call from the machine
+    itself.
